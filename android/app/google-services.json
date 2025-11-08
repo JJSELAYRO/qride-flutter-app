@@ -1,0 +1,40 @@
+{
+  "project_info": {
+    "project_number": "436976225759",
+    "firebase_url": "https://qride-new-2025-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "qride-new-2025",
+    "storage_bucket": "qride-new-2025.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:436976225759:android:53c5fe5ef8a7e7e045486a",
+        "android_client_info": {
+          "package_name": "com.Qride.QrideApp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "436976225759-a2o09ksi266kgavejo016q44ll9tmots.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBIAdwkkVF9ZHyw6OR2y0EyS6p7gC3Wgdo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "436976225759-a2o09ksi266kgavejo016q44ll9tmots.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,231 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 🔐 HELPER FUNCTIONS FOR CLEAN CODE
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && 
+             request.auth.token != null &&
+             request.auth.token.role != null && 
+             request.auth.token.role == 'admin';
+    }
+    
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // 🔄 BASE COLLECTIONS (CRITICAL - Fixes initializeBaseCollections permission errors)
+    match /base_collections/{document} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    // 📊 APP CONFIGURATION & TEMPLATES (Fixes template document creation)
+    match /app_config/{configId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    
+    // 🎯 TEMPLATE DOCUMENTS (Fixes FirestoreService.initializeBaseCollections)
+    match /{collection}/{document} {
+      allow read, write: if isAuthenticated() && 
+                          document == 'template' && 
+                          collection in ['profiles', 'drivers', 'friend_requests', 'messages', 'activities'];
+    }
+
+    // 👤 USER PROFILES (PRIMARY COLLECTION - Fixes sync_service profile errors)
+    match /profiles/{userId} {
+      allow read: if isOwner(userId);
+      
+      allow create: if isAuthenticated() && 
+                    request.auth.uid == userId &&
+                    hasRequiredFields(['uid']) &&
+                    request.resource.data.uid == userId;
+      
+      allow update: if isOwner(userId) &&
+                    request.resource.data.uid == userId;
+      
+      allow delete: if isOwner(userId);
+
+      // 🚨 EMERGENCY CONTACTS (NESTED)
+      match /emergency_contacts/{contactId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // 🔄 USERS COLLECTION (FOR USER REGISTRATION - Fixes registerUser errors)
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      
+      allow create: if isAuthenticated() && 
+                    request.auth.uid == userId;
+      
+      allow update: if isOwner(userId);
+      
+      allow delete: if isOwner(userId);
+      
+      // 📝 USER ACTIVITIES (NESTED - Fixes activity sync)
+      match /activities/{activityId} {
+        allow read, write: if isOwner(userId);
+      }
+      
+      // 💬 USER MESSAGES (NESTED - Fixes message sync)
+      match /messages/{messageId} {
+        allow read, write: if isOwner(userId);
+      }
+      
+      // 🚗 USER RIDES (NESTED - Fixes ride sync)
+      match /rides/{rideId} {
+        allow read, write: if isOwner(userId);
+      }
+      
+      // 👥 USER PROFILES (NESTED)
+      match /profiles/{profileId} {
+        allow read, write: if isOwner(userId);
+      }
+      
+      // 🤝 USER FRIEND REQUESTS (NESTED)
+      match /friend_requests/{requestId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // 🔍 PUBLIC PROFILES (FOR FRIEND DISCOVERY)
+    match /public_profiles/{userId} {
+      allow read: if isAuthenticated();
+      
+      allow create, update: if isOwner(userId) &&
+                            hasRequiredFields(['userId']) &&
+                            request.resource.data.userId == userId;
+      
+      allow delete: if isOwner(userId);
+    }
+
+    // 🚖 DRIVERS COLLECTION (GLOBAL - Anyone can read, restricted write)
+    match /drivers/{driverId} {
+      allow read: if isAuthenticated();
+      
+      allow create: if isAuthenticated();
+      
+      allow update: if isAuthenticated() && 
+                    (isOwner(driverId) || isAdmin());
+      
+      allow delete: if isAdmin();
+    }
+
+    // 📝 ACTIVITIES COLLECTION (GLOBAL - Fixes sync_service activity errors)
+    match /activities/{activityId} {
+      // For reading existing activities
+      allow read: if isAuthenticated() && 
+                  (resource == null || isOwner(resource.data.get('userId', '')));
+      
+      // For creating new activities 
+      allow create: if isAuthenticated() && 
+                    hasRequiredFields(['userId']) &&
+                    isOwner(request.resource.data.userId);
+      
+      // For updating activities
+      allow update: if isAuthenticated() && 
+                    (resource == null || isOwner(resource.data.get('userId', '')));
+      
+      allow delete: if isAuthenticated() && 
+                    (resource == null || isOwner(resource.data.get('userId', '')));
+    }
+
+    // 🤝 FRIEND REQUESTS COLLECTION (GLOBAL - FIXED PERMISSIONS)  
+    match /friend_requests/{requestId} {
+      // For reading existing requests
+      allow read: if isAuthenticated() && 
+                  (resource == null || 
+                   isOwner(resource.data.get('fromUserId', '')) || 
+                   isOwner(resource.data.get('toUserId', '')));
+
+      // For creating new requests - FIXED: More permissive for friend request creation
+      allow create: if isAuthenticated() &&
+          (
+          // Standard creation with fromUserId and toUserId
+            (hasRequiredFields(['fromUserId', 'toUserId']) &&
+                isOwner(request.resource.data.fromUserId) &&
+                request.resource.data.fromUserId != request.resource.data.toUserId) ||
+            // Alternative creation pattern for different field names
+              (request.resource.data.keys().hasAny(['fromUserId', 'senderId', 'senderUid']) &&
+                  request.resource.data.keys().hasAny(['toUserId', 'receiverId', 'receiverUid']) &&
+                  (
+                    isOwner(request.resource.data.get('fromUserId', '')) ||
+                      isOwner(request.resource.data.get('senderId', '')) ||
+                      isOwner(request.resource.data.get('senderUid', ''))
+                  ))
+          );
+
+      // For updating requests (accept/decline) - FIXED: More flexible
+      allow update: if isAuthenticated() && 
+                    (resource == null ||
+                     isOwner(resource.data.get('fromUserId', '')) ||
+                        isOwner(resource.data.get('toUserId', '')) ||
+                        isOwner(resource.data.get('senderId', '')) ||
+                        isOwner(resource.data.get('receiverId', '')) ||
+                        isOwner(resource.data.get('senderUid', '')) ||
+                        isOwner(resource.data.get('receiverUid', '')));
+
+      // For deleting requests - FIXED: More flexible
+      allow delete: if isAuthenticated() && 
+                    (resource == null ||
+                     isOwner(resource.data.get('fromUserId', '')) ||
+                        isOwner(resource.data.get('toUserId', '')) ||
+                        isOwner(resource.data.get('senderId', '')) ||
+                        isOwner(resource.data.get('receiverId', '')) ||
+                        isOwner(resource.data.get('senderUid', '')) ||
+                        isOwner(resource.data.get('receiverUid', '')));
+    }
+
+    // 💬 MESSAGES COLLECTION (GLOBAL - Fixes message sync errors)
+    match /messages/{messageId} {
+      // For reading existing messages
+      allow read: if isAuthenticated() && 
+                  (resource == null ||
+                   isOwner(resource.data.get('senderId', '')) || 
+                   isOwner(resource.data.get('receiverId', '')) ||
+                   isOwner(resource.data.get('userId', '')));
+      
+      // For creating new messages
+      allow create: if isAuthenticated() && 
+                    ((hasRequiredFields(['senderId']) &&
+                      isOwner(request.resource.data.senderId)) ||
+                     (hasRequiredFields(['userId']) &&
+                      isOwner(request.resource.data.userId)));
+      
+      // For updating messages (mark as read, edit)
+      allow update: if isAuthenticated() && 
+                    (resource == null ||
+                     isOwner(resource.data.get('senderId', '')) || 
+                     isOwner(resource.data.get('receiverId', '')) ||
+                     isOwner(resource.data.get('userId', '')));
+      
+      // For deleting messages
+      allow delete: if isAuthenticated() && 
+                    (resource == null ||
+                     isOwner(resource.data.get('senderId', '')) ||
+                     isOwner(resource.data.get('userId', '')));
+    }
+
+    // 📊 ANALYTICS & LOGGING (FOR ADMIN DASHBOARD)
+    match /app_analytics/{analyticsId} {
+      allow read: if isAdmin();
+      allow create: if isAuthenticated();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+    
+    // 🔧 DEVELOPMENT & TESTING (TEMPORARY - REMOVE IN PRODUCTION)
+    match /test_data/{document} {
+      allow read, write: if isAuthenticated();
+    }
+  }
+}

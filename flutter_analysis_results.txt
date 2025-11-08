@@ -1,0 +1,133 @@
+﻿Analyzing app...                                                
+
+warning - Unused import: 'dart:convert' - debug_hive_contact_issues.dart:2:8 - unused_import
+   info - Angle brackets will be interpreted as HTML - debug_hive_contact_issues.dart:12:66 - unintended_html_in_doc_comment
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:21:5 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:28:5 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:33:5 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:49:13 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:50:13 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:51:13 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:52:13 - avoid_print
+warning - The value of the local variable 'typedBox' isn't used - debug_hive_contact_issues.dart:59:23 - unused_local_variable
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:60:17 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:63:15 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:66:13 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:69:11 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:71:9 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:74:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:80:5 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:85:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:86:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:88:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:90:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:94:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:98:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:100:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:106:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:112:5 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:118:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:119:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:120:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:122:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:132:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:133:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:135:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:142:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:143:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:144:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:146:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:155:5 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:167:13 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:168:13 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:169:13 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:172:11 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:175:9 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:178:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:185:9 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:186:9 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:188:9 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:191:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:197:5 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:212:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:219:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:222:9 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:223:9 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:226:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:232:5 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:238:9 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:243:13 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:248:9 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:251:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:260:11 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:264:9 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:267:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:273:5 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:275:5 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:312:5 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:318:5 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:341:5 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:348:11 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:353:9 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:357:11 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:361:11 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:365:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:367:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:368:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:374:5 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:378:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:380:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:383:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:388:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:393:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:398:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:401:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:409:9 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:411:9 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:414:7 - avoid_print
+   info - Don't invoke 'print' in production code - debug_hive_contact_issues.dart:416:7 - avoid_print
+warning - Unused import: '../api/auth_service.dart' - lib\screens\test_balance_screen.dart:6:8 - unused_import
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:16:3 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:27:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:29:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:35:3 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:40:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:44:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:46:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:52:3 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:59:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:60:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:66:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:67:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:71:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:77:3 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:86:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:87:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:89:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:93:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:98:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:99:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:101:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:105:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:110:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:111:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:113:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:115:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:121:3 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:137:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:142:5 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:146:9 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:148:11 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:151:7 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:153:7 - avoid_print
+   info - Don't invoke 'print' in production code - test_hive_contact_fixes.dart:156:5 - avoid_print
+
+flutter : 121 issues found. (ran in 7.0s)
+At line:1 char:1
++ flutter analyze --no-fatal-infos 2>&1 | Out-File -FilePath 
+flutter_an ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (121 issues found. ( 
+   ran in 7.0s):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

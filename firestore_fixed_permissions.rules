@@ -1,0 +1,200 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 🔥 QRide Firebase Security Rules - FIXED for Permissions Issues
+    
+    // Helper function to check admin users with multiple methods
+    function isAdmin() {
+      return request.auth != null && (
+        // Method 1: Custom claims
+        request.auth.token.admin == true ||
+        
+        // Method 2: Email verification + admin email list
+        (request.auth.token.email_verified == true && (
+          request.auth.token.email in [
+            'admin@qride.com', 
+            'support@qride.com',
+            'selay@qride.com',
+            'developer@qride.com'
+          ] ||
+          request.auth.token.email.matches('.*@qride\\.com$')
+        )) ||
+        
+        // Method 3: Fallback for development/testing
+        request.auth.token.email in [
+          'test@admin.com',
+          'admin@test.com'
+        ]
+      );
+    }
+    
+    // Helper function to check if user owns the resource
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // 🔥 FIXED: Drivers collection - Full admin access with explicit permissions
+    match /drivers/{driverId} {
+      // Allow admin users FULL access (create, read, update, delete)
+      allow read, write, create, update, delete: if isAdmin();
+      
+      // Allow authenticated users to read driver info for QR scanning
+      allow read: if isAuthenticated();
+      
+      // Allow write operations for authenticated users (for QR scanning updates)
+      allow write: if isAuthenticated() && request.resource.data.keys().hasOnly([
+        'lastScanned', 'scanCount', 'lastScanBy', 'updatedAt'
+      ]);
+    }
+    
+    // 🔥 FIXED: Global rideHistory collection for admin monitoring
+    match /rideHistory/{rideId} {
+      // Allow admin users FULL access for monitoring and management
+      allow read, write, create, update, delete: if isAdmin();
+      
+      // Allow authenticated users to create their own ride history
+      allow create: if isAuthenticated() && 
+        request.auth.uid == request.resource.data.userId;
+      
+      // Allow users to read their own ride history
+      allow read: if isAuthenticated() && 
+        request.auth.uid == resource.data.userId;
+    }
+    
+    // 🔥 FIXED: Global profiles collection (for passenger name resolution)
+    match /profiles/{profileId} {
+      // Allow users to read/write their own profile
+      allow read, write, create, update: if isOwner(profileId);
+      
+      // Allow admin FULL access for passenger name resolution and management
+      allow read, write, create, update, delete: if isAdmin();
+      
+      // Allow authenticated users to read profiles for friend features
+      allow read: if isAuthenticated();
+      
+      // Allow profile creation for any authenticated user
+      allow create: if isAuthenticated();
+    }
+    
+    // 🔥 FIXED: User-specific collections with enhanced permissions
+    match /users/{userId} {
+      // Allow users to read/write their own data
+      allow read, write, create, update: if isOwner(userId);
+      
+      // Allow admin FULL access for passenger name resolution and management
+      allow read, write, create, update, delete: if isAdmin();
+      
+      // Allow profile creation and updates for authenticated users
+      allow create, update: if isAuthenticated();
+      
+      // User subcollections (rides, messages, etc.)
+      match /{subcollection}/{docId} {
+        // Users can manage their own subcollection data
+        allow read, write, create, update, delete: if isOwner(userId);
+        
+        // Admin can read all subcollections for monitoring
+        allow read, write, create, update, delete: if isAdmin();
+      }
+    }
+    
+    // 🔥 Activities collection (global for admin monitoring)
+    match /activities/{activityId} {
+      // Allow admin FULL access for monitoring and management
+      allow read, write, create, update, delete: if isAdmin();
+      
+      // Allow users to create and read their own activities
+      allow create: if isAuthenticated();
+      allow read: if isAuthenticated() && (
+        !('userId' in resource.data) || 
+        resource.data.userId == request.auth.uid
+      );
+    }
+    
+    // 🔥 Friend requests collection (global)
+    match /friendRequests/{requestId} {
+      // Allow users to read requests where they are sender or recipient
+      allow read: if isAuthenticated() && 
+        (request.auth.uid == resource.data.senderId || 
+         request.auth.uid == resource.data.recipientId);
+      
+      // Allow users to create friend requests
+      allow create: if isAuthenticated() && 
+        request.auth.uid == request.resource.data.senderId;
+      
+      // Allow users to update requests where they are recipient
+      allow update: if isAuthenticated() && 
+        request.auth.uid == resource.data.recipientId;
+        
+      // Allow admin to manage all friend requests
+      allow read, write, create, update, delete: if isAdmin();
+    }
+    
+    // 🔥 FIXED: Admin-specific collections with explicit permissions
+    match /admin/{document} {
+      allow read, write, create, update, delete: if isAdmin();
+    }
+    
+    // 🔥 System collections for configuration and testing
+    match /system/{document} {
+      // Allow all authenticated users to read system configuration
+      allow read: if isAuthenticated();
+      
+      // Only admin can modify system configuration
+      allow write, create, update, delete: if isAdmin();
+    }
+    
+    // 🔥 FIXED: Emergency and safety collections
+    match /emergencyContacts/{contactId} {
+      // Users can manage their own emergency contacts
+      allow read, write, create, update, delete: if isAuthenticated() && 
+        request.auth.uid == resource.data.userId;
+      
+      // Admin can access all for emergency response
+      allow read, write, create, update, delete: if isAdmin();
+    }
+    
+    // 🔥 Messages and notifications
+    match /messages/{messageId} {
+      // Users can read messages sent to them or by them
+      allow read: if isAuthenticated() && (
+        request.auth.uid == resource.data.recipientId ||
+        request.auth.uid == resource.data.senderId
+      );
+      
+      // Users can create messages
+      allow create: if isAuthenticated() && 
+        request.auth.uid == request.resource.data.senderId;
+      
+      // Admin can manage all messages for moderation
+      allow read, write, create, update, delete: if isAdmin();
+    }
+    
+    // 🔥 Analytics and reporting collections
+    match /analytics/{document} {
+      // Only admin can access analytics
+      allow read, write, create, update, delete: if isAdmin();
+    }
+    
+    // 🔥 Configuration collections
+    match /config/{document} {
+      // All authenticated users can read configuration
+      allow read: if isAuthenticated();
+      
+      // Only admin can modify configuration
+      allow write, create, update, delete: if isAdmin();
+    }
+    
+    // 🔥 FALLBACK: Default security for unlisted collections
+    // This ensures security by default for any new collections
+    match /{document=**} {
+      // Very restrictive default - only admin can access unlisted collections
+      allow read, write, create, update, delete: if isAdmin();
+    }
+  }
+}

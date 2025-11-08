@@ -1,0 +1,209 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 🔥 FRIEND REQUEST BUG FIX: Enhanced helper functions for friend request permissions
+    function isAuthenticated() {
+      return request.auth != null && request.auth.uid != null;
+    }
+    
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+    
+    // 🔥 FIX: Check if user is sender OR receiver of friend request
+    function isFriendRequestParticipant() {
+      return request.auth != null && (
+        // Check if user is sender
+        (resource != null && resource.data != null && resource.data.senderUid == request.auth.uid) ||
+        (resource != null && resource.data != null && resource.data.receiverUid == request.auth.uid) ||
+        // Check for incoming request creation
+        (request.resource != null && request.resource.data != null && request.resource.data.senderUid == request.auth.uid) ||
+        (request.resource != null && request.resource.data != null && request.resource.data.receiverUid == request.auth.uid)
+      );
+    }
+    
+    // 🔥 FIX: Validate friend request data structure
+    function isValidFriendRequestData() {
+      return request.resource.data != null &&
+        request.resource.data.keys().hasAll(['senderUid', 'receiverUid', 'status']) &&
+        request.resource.data.senderUid is string &&
+        request.resource.data.receiverUid is string &&
+        request.resource.data.senderUid != request.resource.data.receiverUid &&
+        request.resource.data.status in ['pending', 'accepted', 'declined'];
+    }
+    
+    // Admin check function
+    function isAdmin() {
+      return request.auth != null && (
+        request.auth.token.admin == true ||
+        (request.auth.token.email_verified == true && (
+          request.auth.token.email in [
+            'admin@qride.com', 'support@qride.com', 'selay@qride.com', 
+            'developer@qride.com', 'selayrojazeljade2@gmail.com'
+          ] ||
+          request.auth.token.email.matches('.*@qride\\.com') ||
+          request.auth.token.email.matches('.*admin.*')
+        )) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 🔥 CRITICAL FIX: Friend requests collection with comprehensive permissions
+    match /friend_requests/{requestId} {
+      // 🔥 FIX: Allow read access for both sender AND receiver
+      allow get: if isAuthenticated() && (
+        isFriendRequestParticipant() || 
+        isAdmin()
+      );
+      
+      // 🔥 FIX: Allow list/query access for users to find their requests
+      allow list: if isAuthenticated() && (
+        // User can query their incoming requests
+        resource.data.receiverUid == request.auth.uid ||
+        // User can query their sent requests  
+        resource.data.senderUid == request.auth.uid ||
+        isAdmin()
+      );
+      
+      // 🔥 FIX: Allow creating friend requests
+      allow create: if isAuthenticated() && 
+        isValidFriendRequestData() &&
+        // Only sender can create the request
+        request.resource.data.senderUid == request.auth.uid &&
+        // Cannot send request to yourself
+        request.resource.data.receiverUid != request.auth.uid;
+        
+      // 🔥 FIX: Allow updates (for accept/decline)
+      allow update: if isAuthenticated() && (
+        // Sender can update (for corrections)
+        resource.data.senderUid == request.auth.uid ||
+        // Receiver can update (to accept/decline)
+        resource.data.receiverUid == request.auth.uid ||
+        isAdmin()
+      ) && isValidFriendRequestData();
+      
+      // Allow delete for sender or admin
+      allow delete: if isAuthenticated() && (
+        resource.data.senderUid == request.auth.uid ||
+        isAdmin()
+      );
+    }
+
+    // 🔥 BACKUP: Alternative collection name pattern support
+    match /friendRequests/{requestId} {
+      allow get: if isAuthenticated() && (isFriendRequestParticipant() || isAdmin());
+      allow list: if isAuthenticated() && (
+        resource.data.receiverUid == request.auth.uid ||
+        resource.data.senderUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isAuthenticated() && 
+        isValidFriendRequestData() &&
+        request.resource.data.senderUid == request.auth.uid &&
+        request.resource.data.receiverUid != request.auth.uid;
+      allow update: if isAuthenticated() && (
+        resource.data.senderUid == request.auth.uid ||
+        resource.data.receiverUid == request.auth.uid ||
+        isAdmin()
+      ) && isValidFriendRequestData();
+      allow delete: if isAuthenticated() && (
+        resource.data.senderUid == request.auth.uid || isAdmin()
+      );
+    }
+
+    // 🔥 FIX: Profiles collection - ensure users can read profiles for friend requests
+    match /profiles/{profileId} {
+      allow get, list: if isAuthenticated(); // Anyone can read public profiles
+      allow create, update: if isAuthenticated() && (
+        isOwner(profileId) || 
+        // Allow creating minimal profiles for friend request targets
+        (request.auth.uid == profileId)
+      );
+      allow delete: if isOwner(profileId) || isAdmin();
+    }
+
+    // Users collection
+    match /users/{userId} {
+      allow get, list: if isOwner(userId) || isAdmin();
+      allow create, update, delete: if isOwner(userId) || isAdmin();
+    }
+
+    // Messages collection for chat
+    match /messages/{messageId} {
+      allow get, list: if isAuthenticated() && (
+        (resource != null && (
+          resource.data.senderId == request.auth.uid ||
+          resource.data.receiverId == request.auth.uid
+        )) ||
+        (request.resource != null && (
+          request.resource.data.senderId == request.auth.uid ||
+          request.resource.data.receiverId == request.auth.uid
+        )) ||
+        isAdmin()
+      );
+      allow create: if isAuthenticated() && 
+        request.resource.data.senderId == request.auth.uid;
+      allow update, delete: if isAuthenticated() && (
+        resource.data.senderId == request.auth.uid || isAdmin()
+      );
+    }
+
+    // Activities collection
+    match /activities/{activityId} {
+      allow get, list: if isAuthenticated() && (
+        (resource != null && resource.data.userId == request.auth.uid) ||
+        (request.resource != null && request.resource.data.userId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow create: if isAuthenticated() && 
+        request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAuthenticated() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+    }
+
+    // Admin collections
+    match /admins/{adminId} {
+      allow get, list: if isAdmin() || (isAuthenticated() && request.auth.uid == adminId);
+      allow create, update, delete: if isAdmin();
+    }
+
+    // App configuration
+    match /app_config/{document} {
+      allow get, list: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Ride history
+    match /rideHistory/{rideId} {
+      allow get, list: if isAuthenticated() && (
+        (resource != null && resource.data.userId == request.auth.uid) ||
+        (request.resource != null && request.resource.data.userId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow create: if isAuthenticated() && 
+        request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAuthenticated() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+    }
+
+    // System collections
+    match /system/{document} {
+      allow get, list: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Health check
+    match /health_check/{docId} {
+      allow get: if isAuthenticated();
+    }
+
+    // 🚨 SECURE DEFAULT: Deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

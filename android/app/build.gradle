@@ -1,0 +1,58 @@
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    id "dev.flutter.flutter-gradle-plugin"
+    id "com.google.gms.google-services"
+}
+
+android {
+    namespace "com.Qride.QrideApp"
+    compileSdk = 36
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    kotlinOptions {
+        jvmTarget = '11'
+    }
+
+    // 🔥 FIX: Suppress obsolete Java warnings
+    tasks.withType(JavaCompile) {
+        options.compilerArgs += ["-Xlint:-options", "-Xlint:-deprecation"]
+    }
+
+    defaultConfig {
+        applicationId "com.Qride.QrideApp"
+        minSdkVersion flutter.minSdkVersion
+        targetSdkVersion 36
+        versionCode 1
+        versionName "1.0.0"
+        multiDexEnabled true
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.debug
+        }
+        debug {
+            // Debug build - no optimization
+            debuggable true
+        }
+    }
+}
+
+flutter {
+    source '../..'
+}
+
+dependencies {
+    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.1.0"
+
+    // Firebase BOM to ensure compatible versions
+    implementation platform('com.google.firebase:firebase-bom:33.1.2')
+
+    // Multidex support for Firebase
+    implementation 'androidx.multidex:multidex:2.0.1'
+}

@@ -1,0 +1,171 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 🔐 AUTHENTICATION HELPER FUNCTION
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && 
+             request.auth.token.role != null && 
+             request.auth.token.role == 'admin';
+    }
+    
+    // 👤 USER PROFILES - Fixed field references
+    match /profiles/{userId} {
+      allow read: if isOwner(userId);
+      
+      allow create: if isAuthenticated() && 
+                    request.auth.uid == userId &&
+                    request.resource.data.keys().hasAll(['uid', 'email']) &&
+                    request.resource.data.uid == userId;
+      
+      allow update: if isOwner(userId) &&
+                    request.resource.data.uid == userId;
+      
+      allow delete: if isOwner(userId);
+
+      // 🚨 EMERGENCY CONTACTS (nested under user profile)
+      match /emergency_contacts/{contactId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // 🔄 USER REGISTRATION DATA (for centralized access)
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      
+      allow create: if isAuthenticated() && 
+                    request.auth.uid == userId;
+      
+      allow update: if isOwner(userId);
+      
+      allow delete: if isOwner(userId);
+      
+      // 💬 USER MESSAGES (nested under user)
+      match /messages/{messageId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // 🔍 PUBLIC PROFILES (for friend discovery)
+    match /public_profiles/{userId} {
+      allow read: if isAuthenticated();
+      
+      allow create, update: if isOwner(userId) &&
+                            request.resource.data.userId == userId;
+      
+      allow delete: if isOwner(userId);
+    }
+
+    // 🚖 DRIVERS - Anyone authenticated can read, restricted write
+    match /drivers/{driverId} {
+      allow read: if isAuthenticated();
+      
+      allow create: if isAuthenticated() &&
+                    (isOwner(driverId) || isAdmin());
+      
+      allow update: if isAuthenticated() && 
+                    (isOwner(driverId) || isAdmin());
+      
+      allow delete: if isAdmin();
+    }
+
+    // 📝 ACTIVITIES - Users can only access their own activities
+    match /activities/{activityId} {
+      // For reading existing activities
+      allow read: if isAuthenticated() && 
+                  isOwner(resource.data.userId);
+      
+      // For creating new activities
+      allow create: if isAuthenticated() && 
+                    request.resource.data.keys().hasAll(['userId']) &&
+                    isOwner(request.resource.data.userId);
+      
+      // For updating activities
+      allow update: if isAuthenticated() && 
+                    isOwner(resource.data.userId);
+      
+      allow delete: if isAuthenticated() && 
+                    isOwner(resource.data.userId);
+    }
+
+    // 🤝 FRIEND REQUESTS - Fixed permission structure
+    match /friend_requests/{requestId} {
+      // For reading existing requests
+      allow read: if isAuthenticated() && 
+                  (isOwner(resource.data.fromUserId) || 
+                   isOwner(resource.data.toUserId));
+      
+      // For creating new requests
+      allow create: if isAuthenticated() && 
+                    request.resource.data.keys().hasAll(['fromUserId', 'toUserId']) &&
+                    isOwner(request.resource.data.fromUserId) &&
+                    request.resource.data.fromUserId != request.resource.data.toUserId;
+      
+      // For updating requests (accept/decline)
+      allow update: if isAuthenticated() && 
+                    (isOwner(resource.data.fromUserId) || 
+                     isOwner(resource.data.toUserId));
+      
+      // For deleting requests
+      allow delete: if isAuthenticated() && 
+                    (isOwner(resource.data.fromUserId) || 
+                     isOwner(resource.data.toUserId));
+    }
+
+    // 💬 MESSAGES - Global message collection with proper permissions
+    match /messages/{messageId} {
+      // For reading existing messages
+      allow read: if isAuthenticated() && 
+                  (isOwner(resource.data.senderId) || 
+                   isOwner(resource.data.receiverId) ||
+                   isOwner(resource.data.userId));
+      
+      // For creating new messages
+      allow create: if isAuthenticated() && 
+                    ((request.resource.data.keys().hasAll(['senderId']) &&
+                      isOwner(request.resource.data.senderId)) ||
+                     (request.resource.data.keys().hasAll(['userId']) &&
+                      isOwner(request.resource.data.userId)));
+      
+      // For updating messages (edit/mark as read)
+      allow update: if isAuthenticated() && 
+                    (isOwner(resource.data.senderId) || 
+                     isOwner(resource.data.receiverId) ||
+                     isOwner(resource.data.userId));
+      
+      // For deleting messages
+      allow delete: if isAuthenticated() && 
+                    (isOwner(resource.data.senderId) ||
+                     isOwner(resource.data.userId));
+    }
+
+    // 🔧 DEVELOPMENT & TESTING COLLECTIONS
+    match /base_collections/{document} {
+      allow read, write: if isAuthenticated();
+    }
+    
+    match /test_data/{document} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // 🔄 APP INITIALIZATION DATA
+    match /app_config/{configId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    
+    // 📊 ANALYTICS & LOGGING (optional, for admin dashboard)
+    match /app_analytics/{analyticsId} {
+      allow read: if isAdmin();
+      allow create: if isAuthenticated();
+    }
+  }
+}

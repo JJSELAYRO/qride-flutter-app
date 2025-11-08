@@ -1,0 +1,80 @@
+name: qride_web_admin
+description: "QRide Professional Web Admin Dashboard - Real-time driver management and analytics"
+
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Core Flutter packages
+  cupertino_icons: ^1.0.8
+
+  # Firebase Integration (compatible versions)
+  firebase_core: ^3.6.0
+  firebase_auth: ^5.3.1
+  cloud_firestore: ^5.4.3
+  firebase_storage: ^12.3.2
+
+  # State Management
+  provider: ^6.1.1
+
+  # UI & Design
+  google_fonts: ^6.1.0
+  flutter_svg: ^2.0.9
+  lottie: ^3.3.2
+
+  # Charts and Analytics
+  fl_chart: ^0.68.0
+
+  # Data tables and export
+  data_table_2: ^2.5.4
+  csv: ^6.0.0
+
+  # QR Code handling
+  qr_flutter: ^4.1.0
+
+  # Utilities
+  intl: ^0.19.0
+  crypto: ^3.0.5
+  uuid: ^4.4.2
+
+  # JSON handling
+  json_annotation: ^4.9.0
+
+  # Responsive design
+  responsive_framework: ^1.5.1
+
+  # Navigation
+  go_router: ^14.2.7
+
+  # HTTP requests
+  http: ^1.2.2
+
+  # File handling
+  file_picker: ^8.1.2
+  universal_html: ^2.2.4
+
+  # Animations
+  animate_do: ^3.3.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+  build_runner: ^2.4.13
+  json_serializable: ^6.8.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/
+    - assets/icons/
+    - assets/animations/

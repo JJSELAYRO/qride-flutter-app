@@ -1,0 +1,3579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QRide | Safe Rides, Peace of Mind - Admin Dashboard</title>
+    <meta name="description"
+          content="QRide | Safe Rides, Peace of Mind - Professional Web Admin Dashboard - Real-time driver management and analytics">
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="favicon.png"/>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+          rel="stylesheet">
+
+    <!-- Material Icons -->
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+    <!-- Chart.js for Analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- QR Code Generator (Fallback with SimpleQRGenerator) -->
+    <script>
+        // Simple QR Code Generator for QRide Admin Panel
+        // Contains only essential driver information: name, plate, business permit
+        class SimpleQRGenerator {
+            constructor() {
+                // API endpoints for QR generation
+                this.apiEndpoints = [
+                    'https://api.qrserver.com/v1/create-qr-code/',
+                    'https://chart.googleapis.com/chart'
+                ];
+            }
+
+            // Generate QR code with only essential driver info
+            generateQRCode(canvas, text, options = {}) {
+                return new Promise((resolve, reject) => {
+                    try {
+                        const size = options.width || 300;
+                        
+                        // Parse and simplify driver data
+                        let simplifiedText = text;
+                        try {
+                            const parsed = JSON.parse(text);
+                            if (parsed.driver || parsed.name || parsed.fullName) {
+                                simplifiedText = this.createSimpleDriverInfo(parsed);
+                            }
+                        } catch (e) {
+                            // If not JSON, use text as is
+                        }
+
+                        // Generate QR using API
+                        this.generateWithAPI(canvas, simplifiedText, size)
+                            .then(() => {
+                                canvas.setAttribute('data-qr-content', simplifiedText);
+                                resolve();
+                            })
+                            .catch(() => {
+                                // Fallback if API fails
+                                this.createFallbackQR(canvas, simplifiedText, options);
+                                resolve();
+                            });
+                    } catch (error) {
+                        console.error('QR Generation Error:', error);
+                        this.createFallbackQR(canvas, text, options);
+                        resolve();
+                    }
+                });
+            }
+
+            // Create simple driver info with only essential data
+            createSimpleDriverInfo(data) {
+                const driver = data.driver || data;
+                const name = driver.name || driver.fullName || driver.driverName || 'Unknown Driver';
+                const plate = driver.plate || driver.plateNumber || 'Unknown Plate';
+                const permit = driver.permit || driver.businessPermitNumber || driver.permitNumber || 'Unknown Permit';
+                
+                // Format: Simple and clean
+                const simpleInfo = `QRide Driver
+Name: ${name}
+Plate: ${plate}
+Permit: ${permit}`;
+                return simpleInfo;
+            }
+
+            // Generate QR using external API
+            generateWithAPI(canvas, text, size) {
+                return new Promise((resolve, reject) => {
+                    const img = new Image();
+                    img.crossOrigin = 'anonymous';
+                    const encodedText = encodeURIComponent(text);
+                    const apiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodedText}&format=png&ecc=M`;
+
+                    img.onload = () => {
+                        try {
+                            canvas.width = size;
+                            canvas.height = size;
+                            const ctx = canvas.getContext('2d');
+                            ctx.clearRect(0, 0, size, size);
+                            
+                            // Background
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, 0, size, size);
+                            
+                            // Draw QR code
+                            ctx.drawImage(img, 0, 0, size, size);
+                            resolve();
+                        } catch (drawError) {
+                            reject(drawError);
+                        }
+                    };
+
+                    img.onerror = () => {
+                        // Try Google Charts API as fallback
+                        this.generateWithGoogleAPI(canvas, text, size)
+                            .then(resolve)
+                            .catch(reject);
+                    };
+
+                    img.src = apiUrl;
+                });
+            }
+
+            // Fallback to Google Charts API
+            generateWithGoogleAPI(canvas, text, size) {
+                return new Promise((resolve, reject) => {
+                    const img = new Image();
+                    img.crossOrigin = 'anonymous';
+                    const encodedText = encodeURIComponent(text);
+                    const apiUrl = `https://chart.googleapis.com/chart?chs=${size}x${size}&cht=qr&chl=${encodedText}&choe=UTF-8`;
+
+                    img.onload = () => {
+                        try {
+                            canvas.width = size;
+                            canvas.height = size;
+                            const ctx = canvas.getContext('2d');
+                            ctx.clearRect(0, 0, size, size);
+                            
+                            // Background
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, 0, size, size);
+                            
+                            // Draw QR code
+                            ctx.drawImage(img, 0, 0, size, size);
+                            resolve();
+                        } catch (drawError) {
+                            reject(drawError);
+                        }
+                    };
+
+                    img.onerror = () => {
+                        reject(new Error('Both APIs failed'));
+                    };
+
+                    img.src = apiUrl;
+                });
+            }
+
+            // Create fallback QR when APIs fail
+            createFallbackQR(canvas, text, options = {}) {
+                const size = options.width || 300;
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+
+                // Background
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, size, size);
+
+                // Border
+                ctx.strokeStyle = '#1976d2';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(10, 10, size - 20, size - 20);
+
+                // Parse driver info
+                let driverInfo = {};
+                try {
+                    const lines = text.split('\n');
+                    driverInfo.name = lines.find(l => l.startsWith('Name:'))?.replace('Name: ', '') || 'Driver';
+                    driverInfo.plate = lines.find(l => l.startsWith('Plate:'))?.replace('Plate: ', '') || 'N/A';
+                    driverInfo.permit = lines.find(l => l.startsWith('Permit:'))?.replace('Permit: ', '') || 'N/A';
+                } catch (e) {
+                    driverInfo = { name: 'Driver', plate: 'N/A', permit: 'N/A' };
+                }
+
+                // Header
+                ctx.fillStyle = '#1976d2';
+                ctx.font = 'bold 16px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('QRide Driver', size/2, 40);
+
+                // Driver info
+                ctx.fillStyle = '#333';
+                ctx.font = 'bold 18px Arial';
+                ctx.fillText(driverInfo.name, size/2, size/2 - 20);
+                ctx.font = '16px Arial';
+                ctx.fillText(`Plate: ${driverInfo.plate}`, size/2, size/2 + 10);
+                ctx.fillText(`Permit: ${driverInfo.permit}`, size/2, size/2 + 35);
+
+                // Footer
+                ctx.fillStyle = '#666';
+                ctx.font = '12px Arial';
+                ctx.fillText('API unavailable - Visual only', size/2, size - 20);
+
+                // Store data
+                canvas.setAttribute('data-qr-content', text);
+            }
+
+            // Different format options for simple data
+            generateCompactFormat(driverData) {
+                const name = driverData.name || driverData.fullName || driverData.driverName || 'Unknown';
+                const plate = driverData.plate || driverData.plateNumber || 'Unknown';
+                const permit = driverData.permit || driverData.businessPermitNumber || driverData.permitNumber || 'Unknown';
+                
+                // Very compact format: Name|Plate|Permit
+                return `${name}|${plate}|${permit}`;
+            }
+
+            generateReadableFormat(driverData) {
+                const name = driverData.name || driverData.fullName || driverData.driverName || 'Unknown';
+                const plate = driverData.plate || driverData.plateNumber || 'Unknown';
+                const permit = driverData.permit || driverData.businessPermitNumber || driverData.permitNumber || 'Unknown';
+                
+                // Readable format
+                return `QRide Driver
+Name: ${name}
+Plate: ${plate}
+Permit: ${permit}`;
+            }
+
+            generateURLFormat(driverData) {
+                const name = driverData.name || driverData.fullName || driverData.driverName || 'Unknown';
+                const plate = driverData.plate || driverData.plateNumber || 'Unknown';
+                const permit = driverData.permit || driverData.businessPermitNumber || driverData.permitNumber || 'Unknown';
+                
+                // URL format for verification
+                const params = new URLSearchParams();
+                params.set('name', name);
+                params.set('plate', plate);
+                params.set('permit', permit);
+                return `https://qride.com/verify?${params.toString()}`;
+            }
+        }
+
+        // Replace global QRCode object with simple generator
+        window.QRCode = {
+            toCanvas: function(canvas, text, options = {}) {
+                const generator = new SimpleQRGenerator();
+                return generator.generateQRCode(canvas, text, options);
+            }
+        };
+
+        // Simple QR generators for different formats
+        window.SimpleQRGenerator = {
+            generateDriverQR: function(canvas, driverData, options = {}) {
+                const generator = new SimpleQRGenerator();
+                const text = generator.generateReadableFormat(driverData);
+                return generator.generateQRCode(canvas, text, options);
+            },
+            
+            generateCompactQR: function(canvas, driverData, options = {}) {
+                const generator = new SimpleQRGenerator();
+                const text = generator.generateCompactFormat(driverData);
+                return generator.generateQRCode(canvas, text, options);
+            },
+            
+            generateURLQR: function(canvas, driverData, options = {}) {
+                const generator = new SimpleQRGenerator();
+                const text = generator.generateURLFormat(driverData);
+                return generator.generateQRCode(canvas, text, options);
+            }
+        };
+    </script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #f8fafc;
+            color: #1f2937;
+            line-height: 1.6;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 260px;
+            height: 100vh;
+            background: linear-gradient(180deg, #1f2937 0%, #111827 100%);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+            transition: transform 0.3s ease;
+        }
+
+        .sidebar-header {
+            padding: 2rem 1.5rem;
+            text-align: center;
+            border-bottom: 1px solid #374151;
+        }
+
+        .logo {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #007BFF, #004E92);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1rem;
+            overflow: hidden;
+            box-shadow: 0 4px 8px rgba(0, 123, 255, 0.2);
+            position: relative;
+        }
+
+        .logo img {
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+            object-fit: contain;
+            background: transparent;
+            display: block;
+        }
+
+        .logo .material-icons {
+            color: white;
+            font-size: 30px;
+            display: none;
+        }
+
+        /* Show fallback icon only when image fails to load */
+        .logo img[style*="display: none"] + .material-icons {
+            display: block;
+        }
+
+        .sidebar-header h1 {
+            color: white;
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 0.25rem;
+        }
+
+        .sidebar-header p {
+            color: #9ca3af;
+            font-size: 0.875rem;
+        }
+
+        .sidebar-nav {
+            padding: 1rem;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            padding: 0.75rem 1rem;
+            margin-bottom: 0.25rem;
+            border-radius: 0.5rem;
+            color: #e5e7eb;
+            text-decoration: none;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .nav-item:hover, .nav-item.active {
+            background-color: #2563eb;
+            color: white;
+        }
+
+        .nav-item .material-icons {
+            margin-right: 0.75rem;
+            font-size: 20px;
+        }
+
+        .nav-item span {
+            font-weight: 500;
+        }
+
+        /* Main Content */
+        .main-content {
+            margin-left: 260px;
+            min-height: 100vh;
+        }
+
+        .header {
+            background: white;
+            padding: 1rem 2rem;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: between;
+            align-items: center;
+        }
+
+        .header h2 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #111827;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-left: auto;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: #f3f4f6;
+            border-radius: 0.5rem;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #10b981;
+        }
+
+        .content {
+            padding: 2rem;
+        }
+
+        /* Cards */
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            border: 1px solid #e5e7eb;
+            margin-bottom: 1.5rem;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            border: 1px solid #e5e7eb;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .stat-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1rem;
+        }
+
+        .stat-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .stat-icon .material-icons {
+            font-size: 20px;
+            color: white;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #111827;
+            margin-bottom: 0.25rem;
+        }
+
+        .stat-label {
+            color: #6b7280;
+            font-size: 0.875rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-change {
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .stat-change.positive {
+            color: #10b981;
+        }
+
+        .stat-change.negative {
+            color: #ef4444;
+        }
+
+        /* Data Table */
+        .table-container {
+            overflow-x: auto;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        .data-table th,
+        .data-table td {
+            text-align: left;
+            padding: 0.75rem;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .data-table th {
+            background: #f9fafb;
+            font-weight: 600;
+            color: #374151;
+        }
+
+        .data-table tr:hover {
+            background: #f9fafb;
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 0.5rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-decoration: none;
+        }
+
+        .btn-primary {
+            background: #2563eb;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #1d4ed8;
+        }
+
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #059669;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+
+        .btn-secondary {
+            background: #6b7280;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #4b5563;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 12px;
+            padding: 2rem;
+            max-width: 500px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .modal-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #111827;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #6b7280;
+        }
+
+        /* Form */
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: #374151;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #d1d5db;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            transition: border-color 0.2s ease;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        /* Login Screen */
+        .login-container {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .login-card {
+            background: white;
+            padding: 3rem;
+            border-radius: 16px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .login-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .login-logo {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #007BFF, #004E92);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1rem;
+            box-shadow: 0 4px 12px rgba(0, 123, 255, 0.3);
+            overflow: hidden;
+        }
+
+        .login-logo img {
+            width: 70px;
+            height: 70px;
+            border-radius: 12px;
+            object-fit: contain;
+        }
+
+        .login-logo .material-icons {
+            color: white;
+            font-size: 40px;
+            display: none;
+        }
+
+        /* Show fallback icon only when image fails to load */
+        .login-logo img[style*="display: none"] + .material-icons {
+            display: block;
+        }
+
+        .login-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #111827;
+            margin-bottom: 0.5rem;
+        }
+
+        .login-subtitle {
+            color: #6b7280;
+        }
+
+        /* Loading Spinner */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* QR Code Container */
+        .qr-container {
+            text-align: center;
+            padding: 1rem;
+        }
+
+        .qr-code {
+            margin: 1rem auto;
+            max-width: 200px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+            }
+
+            .sidebar.open {
+                transform: translateX(0);
+            }
+
+            .main-content {
+                margin-left: 0;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Hide screens initially */
+        .screen {
+            display: none;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        /* Welcome banner */
+        .welcome-banner {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: white;
+            padding: 2rem;
+            border-radius: 12px;
+            margin-bottom: 2rem;
+        }
+
+        .welcome-banner h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .welcome-banner p {
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+<!-- Login Screen -->
+<div id="loginScreen" class="screen active">
+    <div class="login-container">
+        <div class="login-card">
+            <div class="login-header">
+                <div class="login-logo">
+                    <img src="qride-logo.png" alt="QRide Logo"
+                         style="width: 70px; height: 70px; border-radius: 12px; object-fit: contain;"
+                         onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                    <span class="material-icons" style="display: none;">admin_panel_settings</span>
+                </div>
+                <h1 class="login-title">QRide Admin</h1>
+                <p class="login-subtitle">Sign in to your admin dashboard</p>
+            </div>
+
+            <form id="loginForm">
+                <div class="form-group">
+                    <label class="form-label" for="email">Email Address</label>
+                    <input type="email" id="email" class="form-input"
+                           placeholder="selayrojazeljade2@gmail.com"
+                           value="selayrojazeljade2@gmail.com" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="password">Password</label>
+                    <input type="password" id="password" class="form-input"
+                           placeholder="Enter your password (min 6 characters)" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary"
+                        style="width: 100%; justify-content: center; margin-bottom: 1rem;">
+                    <span id="loginText">Sign In</span>
+                    <span id="loginLoading" class="loading" style="display: none;"></span>
+                </button>
+
+                <button type="button" id="createAdminBtn" class="btn btn-secondary"
+                        style="width: 100%; justify-content: center;">
+                    Create Admin Account
+                </button>
+
+                <div style="margin-top: 1rem; padding: 1rem; background: #f3f4f6; border-radius: 0.5rem; font-size: 0.875rem; color: #4b5563;">
+                    <strong>First time setup:</strong><br>
+                    1. Click "Create Admin Account" to register<br>
+                    2. Use the email: selayrojazeljade2@gmail.com<br>
+                    3. Create a secure password (min 6 characters)<br>
+                    4. Then sign in with your credentials
+                </div>
+            </form>
+
+            <div id="loginError"
+                 style="color: #ef4444; text-align: center; margin-top: 1rem; display: none;"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Main Dashboard -->
+<div id="dashboardScreen" class="screen">
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">
+                <!-- QRide logo for sidebar -->
+                <img src="qride-logo.png" alt="QRide Logo" style="width: 50px; height: 50px;"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                <span class="material-icons">admin_panel_settings</span>
+            </div>
+            <h1>QRide Admin</h1>
+            <p id="adminEmail">admin@qride.com</p>
+        </div>
+
+        <nav class="sidebar-nav">
+            <a href="#" class="nav-item active" data-screen="dashboard">
+                <span class="material-icons">dashboard</span>
+                <span>Dashboard</span>
+            </a>
+            <a href="#" class="nav-item" data-screen="drivers">
+                <span class="material-icons">drive_eta</span>
+                <span>Drivers</span>
+            </a>
+            <a href="#" class="nav-item" data-screen="users">
+                <span class="material-icons">people</span>
+                <span>Users</span>
+            </a>
+            <a href="#" class="nav-item" data-screen="activities">
+                <span class="material-icons">list_alt</span>
+                <span>Activity Log</span>
+            </a>
+            <a href="#" class="nav-item" data-screen="analytics">
+                <span class="material-icons">analytics</span>
+                <span>Analytics</span>
+            </a>
+            <a href="#" class="nav-item" data-screen="settings">
+                <span class="material-icons">settings</span>
+                <span>Settings</span>
+            </a>
+            <a href="#" class="nav-item" id="logoutBtn">
+                <span class="material-icons">logout</span>
+                <span>Sign Out</span>
+            </a>
+        </nav>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Dashboard Content -->
+        <div id="dashboardContent" class="content-section active">
+            <div class="header">
+                <h2>Dashboard</h2>
+                <div class="header-right">
+                    <div class="status-indicator">
+                        <div class="status-dot"></div>
+                        <span>Online</span>
+                    </div>
+                    <div class="status-indicator" style="margin-left: 1rem;">
+                        <span class="material-icons" style="font-size: 16px; margin-right: 0.5rem;">storage</span>
+                        <span id="operationCounter">0 ops</span>
+                    </div>
+                    <span id="currentTime"></span>
+                </div>
+            </div>
+
+            <div class="content">
+                <div class="welcome-banner">
+                    <h1>Welcome to QRide Admin Dashboard</h1>
+                    <p>Monitor and manage your QRide safety system in real-time</p>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-header">
+                            <div class="stat-icon" style="background: #2563eb;">
+                                <span class="material-icons">drive_eta</span>
+                            </div>
+                            <span class="material-icons" style="color: #10b981;">trending_up</span>
+                        </div>
+                        <div class="stat-value" id="totalDrivers">0</div>
+                        <div class="stat-label">Total Drivers</div>
+                        <div class="stat-change positive" id="driversChange">+0 today</div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-header">
+                            <div class="stat-icon" style="background: #10b981;">
+                                <span class="material-icons">people</span>
+                            </div>
+                            <span class="material-icons" style="color: #10b981;">trending_up</span>
+                        </div>
+                        <div class="stat-value" id="totalUsers">0</div>
+                        <div class="stat-label">Active Users</div>
+                        <div class="stat-change positive" id="usersChange">+0 today</div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-header">
+                            <div class="stat-icon" style="background: #f59e0b;">
+                                <span class="material-icons">local_taxi</span>
+                            </div>
+                            <span class="material-icons" style="color: #10b981;">trending_up</span>
+                        </div>
+                        <div class="stat-value" id="totalRides">0</div>
+                        <div class="stat-label">Total Rides</div>
+                        <div class="stat-change positive" id="ridesChange">+0 today</div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-header">
+                            <div class="stat-icon" style="background: #ef4444;">
+                                <span class="material-icons">warning</span>
+                            </div>
+                            <span class="material-icons"
+                                  style="color: #6b7280;">trending_flat</span>
+                        </div>
+                        <div class="stat-value" id="totalAlerts">0</div>
+                        <div class="stat-label">Safety Alerts</div>
+                        <div class="stat-change" id="alertsChange">0 today</div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem;">
+                    <div class="card">
+                        <h3 style="margin-bottom: 1rem;">Recent Activity</h3>
+                        <div id="recentActivity">
+                            <p style="color: #6b7280; text-align: center; padding: 2rem;">Loading
+                                recent activities...</p>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3 style="margin-bottom: 1rem;">System Status</h3>
+                        <div id="systemStatus">
+                            <div style="display: flex; align-items: center; margin-bottom: 1rem;">
+                                <div class="status-dot"></div>
+                                <span style="margin-left: 0.5rem;">Firebase Connected</span>
+                            </div>
+                            <div style="display: flex; align-items: center; margin-bottom: 1rem;">
+                                <div class="status-dot"></div>
+                                <span style="margin-left: 0.5rem;">Real-time Sync Active</span>
+                            </div>
+                            <div style="display: flex; align-items: center;">
+                                <div class="status-dot"></div>
+                                <span style="margin-left: 0.5rem;">Mobile App Connected</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Drivers Content -->
+        <div id="driversContent" class="content-section">
+            <div class="header">
+                <h2>Driver Management</h2>
+                <div class="header-right">
+                    <button class="btn btn-secondary" onclick="qrideAdmin.manualReload()"
+                            title="Reload Data">
+                        <span class="material-icons">refresh</span>
+                        Reload
+                    </button>
+                    <button class="btn btn-success" onclick="qrideAdmin.exportDrivers()"
+                            title="Export to CSV" style="margin-left: 0.5rem;">
+                        <span class="material-icons">download</span>
+                        Export
+                    </button>
+                    <button class="btn btn-primary" id="addDriverBtn" style="margin-left: 0.5rem;">
+                        <span class="material-icons">add</span>
+                        Add Driver
+                    </button>
+                </div>
+            </div>
+
+            <div class="content">
+                <div class="card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h3>Registered Drivers</h3>
+                        <input type="text" id="driverSearch" class="form-input"
+                               style="width: 300px;" placeholder="Search drivers...">
+                    </div>
+
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th>Driver Name</th>
+                                <th>Plate Number</th>
+                                <th>Permit Number</th>
+                                <th>Status</th>
+                                <th>QR Code</th>
+                                <th>Actions</th>
+                            </tr>
+                            </thead>
+                            <tbody id="driversTable">
+                            <tr>
+                                <td colspan="6"
+                                    style="text-align: center; padding: 2rem; color: #6b7280;">
+                                    Loading drivers...
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Users Content -->
+        <div id="usersContent" class="content-section">
+            <div class="header">
+                <h2>User Management</h2>
+                <div class="header-right">
+                    <button class="btn btn-secondary" onclick="qrideAdmin.manualReload()"
+                            title="Reload Data">
+                        <span class="material-icons">refresh</span>
+                        Reload
+                    </button>
+                    <button class="btn btn-success" onclick="qrideAdmin.exportUsers()"
+                            title="Export to CSV" style="margin-left: 0.5rem;">
+                        <span class="material-icons">download</span>
+                        Export
+                    </button>
+                </div>
+            </div>
+
+            <div class="content">
+                <div class="card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h3>Registered Users</h3>
+                        <input type="text" id="userSearch" class="form-input"
+                               style="width: 300px;" placeholder="Search users...">
+                    </div>
+
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th>User Name</th>
+                                <th>Email</th>
+                                <th>Phone</th>
+                                <th>Registration Date</th>
+                                <th>Last Activity</th>
+                                <th>Status</th>
+                            </tr>
+                            </thead>
+                            <tbody id="usersTable">
+                            <tr>
+                                <td colspan="6"
+                                    style="text-align: center; padding: 2rem; color: #6b7280;">
+                                    Loading users...
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Activity Log Content -->
+        <div id="activitiesContent" class="content-section">
+            <div class="header">
+                <h2>Activity Log</h2>
+                <div class="header-right">
+                    <button class="btn btn-secondary" onclick="qrideAdmin.manualReload()"
+                            title="Reload Data">
+                        <span class="material-icons">refresh</span>
+                        Reload
+                    </button>
+                    <button class="btn btn-success" onclick="qrideAdmin.exportActivities()"
+                            title="Export to CSV" style="margin-left: 0.5rem;">
+                        <span class="material-icons">download</span>
+                        Export
+                    </button>
+                </div>
+            </div>
+
+            <div class="content">
+                <div class="card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h3>System Activities</h3>
+                        <div style="display: flex; gap: 1rem; align-items: center;">
+                            <select id="activityTypeFilter" class="form-input"
+                                    style="width: 150px;">
+                                <option value="">All Activities</option>
+                                <option value="qr_scan">QR Scans</option>
+                                <option value="emergency_alert">Emergency Alerts</option>
+                                <option value="message_sent">Messages</option>
+                                <option value="driver_registered">Driver Registration</option>
+                                <option value="user_registered">User Registration</option>
+                            </select>
+                            <input type="text" id="activitySearch" class="form-input"
+                                   style="width: 300px;"
+                                   placeholder="Search by user name, driver, or activity...">
+                        </div>
+                    </div>
+
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>User</th>
+                                <th>Activity Type</th>
+                                <th>Description</th>
+                                <th>Driver Info</th>
+                                <th>Details</th>
+                            </tr>
+                            </thead>
+                            <tbody id="activitiesTable">
+                            <tr>
+                                <td colspan="6"
+                                    style="text-align: center; padding: 2rem; color: #6b7280;">
+                                    Loading activities...
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analytics Content -->
+        <div id="analyticsContent" class="content-section">
+            <div class="header">
+                <h2>Analytics</h2>
+            </div>
+
+            <div class="content">
+                <div class="card">
+                    <h3>System Analytics</h3>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 2rem;">
+                        <div>
+                            <canvas id="driversChart" width="400" height="200"></canvas>
+                        </div>
+                        <div>
+                            <canvas id="ridesChart" width="400" height="200"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings Content -->
+        <div id="settingsContent" class="content-section">
+            <div class="header">
+                <h2>Settings</h2>
+            </div>
+
+            <div class="content">
+                <div class="card">
+                    <h3>System Settings</h3>
+                    <p style="color: #6b7280; margin-top: 1rem;">Settings panel will be available
+                        soon!</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Driver Modal -->
+<div id="addDriverModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title">Add New Driver</h3>
+            <button class="close-btn" onclick="closeModal('addDriverModal')">&times;</button>
+        </div>
+
+        <form id="addDriverForm">
+            <div class="form-group">
+                <label class="form-label" for="driverName">Full Name</label>
+                <input type="text" id="driverName" class="form-input"
+                       placeholder="Enter driver's full name" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="plateNumber">Plate Number</label>
+                <input type="text" id="plateNumber" class="form-input" placeholder="e.g., ABC-123"
+                       required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="permitNumber">Business Permit Number</label>
+                <input type="text" id="permitNumber" class="form-input"
+                       placeholder="Enter business permit number" required>
+            </div>
+
+            <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 2rem;">
+                <button type="button" class="btn btn-secondary"
+                        onclick="closeModal('addDriverModal')">Cancel
+                </button>
+                <button type="submit" class="btn btn-primary">
+                    <span id="addDriverText">Add Driver</span>
+                    <span id="addDriverLoading" class="loading" style="display: none;"></span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- QR Code Modal -->
+<div id="qrModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title">Driver QR Code</h3>
+            <button class="close-btn" onclick="closeModal('qrModal')">&times;</button>
+        </div>
+
+        <div class="qr-container">
+            <div id="qrCodeContainer"></div>
+            <p id="qrDriverInfo" style="margin-top: 1rem; color: #6b7280;"></p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Firebase Configuration - Updated with correct API key
+    const firebaseConfig = {
+        apiKey: "AIzaSyBIAdwkkVF9ZHyw6OR2y0EyS6p7gC3Wgdo",
+        authDomain: "qride-new-2025.firebaseapp.com",
+        projectId: "qride-new-2025",
+        storageBucket: "qride-new-2025.firebasestorage.app",
+        messagingSenderId: "436976225759",
+        appId: "1:436976225759:web:53c5fe5ef8a7e7e045486a"
+    };
+
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    // Global variables
+    let currentUser = null;
+    let drivers = [];
+    let activities = [];
+    let operationCounter = 0;
+
+    // Initialize the application
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('🎉 QRide Web Admin Initialized');
+        console.log('🔥 Firebase Project: qride-new-2025');
+        console.log('👥 Admin Email: selayrojazeljade2@gmail.com');
+        console.log('🔒 Security: Role-based access control');
+        console.log('📱 Session: Persistent login state');
+        
+        // Check authentication state
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                currentUser = user;
+                document.getElementById('adminEmail').textContent = user.email;
+                showScreen('dashboardScreen');
+                
+                // Check and setup admin role automatically
+                setupAdminPermissions(user).then(() => {
+                    loadDashboardData();
+                });
+                
+                console.log('✅ Authenticated:', user.email);
+            } else {
+                currentUser = null;
+                showScreen('loginScreen');
+                console.log('❌ Not authenticated');
+            }
+        });
+
+    // Initialize the operation counter display on load
+    document.addEventListener('DOMContentLoaded', function() {
+        updateOperationCounterDisplay();
+    });
+
+    // Automatically ensure admin permissions are set for the current user
+    async function setupAdminPermissions(user) {
+        if (!user) return;
+        try {
+            const adminDoc = await db.collection('admins').doc(user.uid).get();
+            if (!adminDoc.exists) {
+                // If admin role is not found, add it
+                await db.collection('admins').doc(user.uid).set({
+                    email: user.email,
+                    role: 'admin',
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    displayName: user.displayName || 'QRide Admin',
+                    permissions: ['read', 'write', 'delete']
+                });
+                console.log('✅ Admin role created for user:', user.email);
+            } else {
+                console.log('✅ Admin role already exists for user:', user.email);
+            }
+        } catch (error) {
+            console.error('❌ Error setting up admin permissions:', error);
+        }
+    }
+
+        // Setup event listeners
+        setupEventListeners();
+        
+        // Update time
+        updateCurrentTime();
+        setInterval(updateCurrentTime, 1000);
+    });
+
+    // Event Listeners
+    function setupEventListeners() {
+        // Login form
+        document.getElementById('loginForm').addEventListener('submit', handleLogin);
+        document.getElementById('createAdminBtn').addEventListener('click', handleCreateAdmin);
+
+        // Navigation
+        document.querySelectorAll('.nav-item[data-screen]').forEach(item => {
+            item.addEventListener('click', (e) => {
+                e.preventDefault();
+                const screen = e.currentTarget.dataset.screen;
+                switchContent(screen);
+            });
+        });
+
+        // Logout
+        document.getElementById('logoutBtn').addEventListener('click', handleLogout);
+
+        // Add driver
+        const addDriverBtn = document.getElementById('addDriverBtn');
+        if (addDriverBtn) {
+            addDriverBtn.addEventListener('click', () => showModal('addDriverModal'));
+        }
+        const addDriverForm = document.getElementById('addDriverForm');
+        if (addDriverForm) {
+            addDriverForm.addEventListener('submit', handleAddDriver);
+        }
+
+        // Driver search
+        const driverSearch = document.getElementById('driverSearch');
+        if (driverSearch) {
+            driverSearch.addEventListener('input', handleDriverSearch);
+        }
+
+        // Users export
+        const usersContent = document.getElementById('usersContent');
+        if (usersContent) {
+            const usersExportBtn = usersContent.querySelector('.btn-success');
+            if (usersExportBtn) {
+                usersExportBtn.addEventListener('click', exportUsersData);
+            }
+        }
+
+        // Users search
+        const userSearch = document.getElementById('userSearch');
+        if (userSearch) {
+            userSearch.addEventListener('input', function(event) {
+                const searchTerm = event.target.value.toLowerCase();
+                const users = window.qrideAdminUsers || [];
+                const filteredUsers = users.filter(user =>
+                    (user.fullName || user.displayName || user.name || '').toLowerCase().includes(searchTerm) ||
+                    (user.email || '').toLowerCase().includes(searchTerm) ||
+                    (user.phoneNumber || user.phone || '').toLowerCase().includes(searchTerm)
+                );
+                displayUsers(filteredUsers);
+                console.log(`🔍 User Search: "${searchTerm}" -> ${filteredUsers.length} results`);
+            });
+        }
+
+        // Activities export
+        const activitiesContent = document.getElementById('activitiesContent');
+        if (activitiesContent) {
+            const activitiesExportBtn = activitiesContent.querySelector('.btn-success');
+            if (activitiesExportBtn) {
+                activitiesExportBtn.addEventListener('click', exportActivitiesData);
+            }
+        }
+    }
+
+    // Authentication functions
+    async function handleLogin(e) {
+        e.preventDefault();
+
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        const loginText = document.getElementById('loginText');
+        const loginLoading = document.getElementById('loginLoading');
+        const loginError = document.getElementById('loginError');
+
+        try {
+            loginText.style.display = 'none';
+            loginLoading.style.display = 'inline-block';
+            loginError.style.display = 'none';
+
+            console.log('🔐 Attempting login for:', email);
+            await auth.signInWithEmailAndPassword(email, password);
+            console.log('✅ Login successful');
+        } catch (error) {
+            console.error('❌ Login error:', error);
+            loginError.textContent = getFirebaseErrorMessage(error.code);
+            loginError.style.display = 'block';
+        } finally {
+            loginText.style.display = 'inline';
+            loginLoading.style.display = 'none';
+        }
+    }
+
+    async function handleCreateAdmin() {
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        const loginError = document.getElementById('loginError');
+
+        if (!email || !password) {
+            loginError.textContent = 'Please enter email and password';
+            loginError.style.display = 'block';
+            return;
+        }
+
+        // Allow specific admin emails or emails containing "admin"
+        const allowedAdminEmails = [
+            'selayrojazeljade2@gmail.com',
+            'admin@qride.com',
+            'admin@gmail.com'
+        ];
+        
+        const isAllowedAdmin = allowedAdminEmails.includes(email.toLowerCase()) || 
+                              email.toLowerCase().includes('admin');
+
+        if (!isAllowedAdmin) {
+            loginError.textContent = 'This email is not authorized for admin access. Please use selayrojazeljade2@gmail.com or an email containing "admin"';
+            loginError.style.display = 'block';
+            return;
+        }
+
+        if (password.length < 6) {
+            loginError.textContent = 'Password must be at least 6 characters long';
+            loginError.style.display = 'block';
+            return;
+        }
+
+        try {
+            loginError.style.display = 'none';
+            
+            console.log('👤 Creating admin account for:', email);
+            // Create the admin account
+            const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+            
+            // Update the user profile
+            await userCredential.user.updateProfile({
+                displayName: 'QRide Admin'
+            });
+
+            // Add admin record to Firestore
+            await db.collection('admins').doc(userCredential.user.uid).set({
+                email: email,
+                role: 'admin',
+                createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                displayName: 'QRide Admin'
+            });
+
+            console.log('✅ Admin account created successfully');
+            alert('Admin account created successfully! You can now sign in.');
+            
+            // Clear the form
+            document.getElementById('email').value = '';
+            document.getElementById('password').value = '';
+            
+        } catch (error) {
+            console.error('❌ Create admin error:', error);
+            loginError.textContent = getFirebaseErrorMessage(error.code);
+            loginError.style.display = 'block';
+        }
+    }
+
+    // Helper function to get user-friendly error messages
+    function getFirebaseErrorMessage(errorCode) {
+        switch (errorCode) {
+            case 'auth/email-already-in-use':
+                return 'This email is already registered. Please try signing in instead.';
+            case 'auth/invalid-email':
+                return 'Please enter a valid email address.';
+            case 'auth/operation-not-allowed':
+                return 'Email/password accounts are not enabled. Please contact support.';
+            case 'auth/weak-password':
+                return 'Password should be at least 6 characters long.';
+            case 'auth/user-disabled':
+                return 'This account has been disabled. Please contact support.';
+            case 'auth/user-not-found':
+                return 'No account found with this email. Please create an admin account first.';
+            case 'auth/wrong-password':
+                return 'Incorrect password. Please try again.';
+            case 'auth/too-many-requests':
+                return 'Too many failed login attempts. Please try again later.';
+            case 'auth/network-request-failed':
+                return 'Network error. Please check your internet connection.';
+            case 'auth/api-key-not-valid':
+                return 'Firebase configuration error. Please check the API key.';
+            case 'auth/invalid-credential':
+                return 'Invalid login credentials. Please check your email and password.';
+            default:
+                return errorCode || 'An error occurred. Please try again.';
+        }
+    }
+
+    async function handleLogout() {
+        try {
+            console.log('🚪 Logging out user');
+            await auth.signOut();
+            console.log('✅ Logout successful');
+        } catch (error) {
+            console.error('❌ Logout error:', error);
+        }
+    }
+
+    // Screen management
+    function showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(screen => {
+            screen.classList.remove('active');
+        });
+        document.getElementById(screenId).classList.add('active');
+    }
+
+    function switchContent(contentType) {
+        // Update navigation
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.classList.remove('active');
+        });
+        document.querySelector(`[data-screen="${contentType}"]`).classList.add('active');
+
+        // Show content
+        document.querySelectorAll('.content-section').forEach(section => {
+            section.style.display = 'none';
+        });
+        document.getElementById(contentType + 'Content').style.display = 'block';
+
+        // Load specific data
+        if (contentType === 'drivers') {
+            loadDrivers();
+        } else if (contentType === 'analytics') {
+            loadAnalytics();
+        } else if (contentType === 'users') {
+            loadUsers();
+        } else if (contentType === 'activities') {
+            loadActivitiesPage();
+        }
+        
+        // Initialize event listeners for the new content
+        initializeContentEventListeners(contentType);
+    }
+
+    // Initialize event listeners for specific content sections
+    function initializeContentEventListeners(contentType) {
+        if (contentType === 'users') {
+            // Setup user search if element exists
+            const userSearch = document.getElementById('userSearch');
+            if (userSearch && !userSearch.hasAttribute('data-listener-attached')) {
+                userSearch.addEventListener('input', function(event) {
+                    const searchTerm = event.target.value.toLowerCase();
+                    const users = window.qrideAdminUsers || [];
+                    const filteredUsers = users.filter(user =>
+                        (user.fullName || user.displayName || user.name || '').toLowerCase().includes(searchTerm) ||
+                        (user.email || '').toLowerCase().includes(searchTerm) ||
+                        (user.phoneNumber || user.phone || '').toLowerCase().includes(searchTerm)
+                    );
+                    displayUsers(filteredUsers);
+                    console.log(`🔍 User Search: "${searchTerm}" -> ${filteredUsers.length} results`);
+                });
+                userSearch.setAttribute('data-listener-attached', 'true');
+            }
+        } else if (contentType === 'activities') {
+            // Setup activity search/filter if elements exist
+            const activitySearch = document.getElementById('activitySearch');
+            const activityFilter = document.getElementById('activityTypeFilter');
+            
+            if (activitySearch && !activitySearch.hasAttribute('data-listener-attached')) {
+                activitySearch.addEventListener('input', handleActivitySearchFilter);
+                activitySearch.setAttribute('data-listener-attached', 'true');
+            }
+            
+            if (activityFilter && !activityFilter.hasAttribute('data-listener-attached')) {
+                activityFilter.addEventListener('change', handleActivitySearchFilter);
+                activityFilter.setAttribute('data-listener-attached', 'true');
+            }
+        }
+    }
+
+    // Load users for the User Management page
+    async function loadUsers() {
+        try {
+            incrementOperationCounter();
+            const snapshot = await db.collection('users').orderBy('createdAt', 'desc').get();
+            const users = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            displayUsers(users);
+            window.qrideAdminUsers = users;
+            console.log(`✅ Loaded ${users.length} users`);
+        } catch (error) {
+            console.error('❌ Error loading users:', error);
+            document.getElementById('usersTable').innerHTML =
+                '<tr><td colspan="6" style="text-align: center; padding: 2rem; color: #ef4444;">Error loading users</td></tr>';
+        }
+    }
+
+    function displayUsers(usersToShow) {
+        const tbody = document.getElementById('usersTable');
+        if (!usersToShow || usersToShow.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 2rem; color: #6b7280;">No users found</td></tr>';
+            return;
+        }
+        tbody.innerHTML = usersToShow.map(user => {
+            const name = user.fullName || user.displayName || user.name || 'Unknown User';
+            const email = user.email || '';
+            const phone = user.phoneNumber || user.phone || '';
+            const regDate = user.createdAt?.toDate?.()?.toLocaleDateString?.() || 'Unknown';
+            const lastActivity = user.lastActivity?.toDate?.()?.toLocaleString?.() || 'N/A';
+            const status = user.disabled === true ? 'Inactive' : 'Active';
+            const statusClass = user.disabled === true ? 'btn-secondary' : 'btn-success';
+            return `
+                <tr style="${user.disabled === true ? 'opacity: 0.6;' : ''}">
+                    <td>${name}</td>
+                    <td>${email}</td>
+                    <td>${phone}</td>
+                    <td>${regDate}</td>
+                    <td>${lastActivity}</td>
+                    <td>
+                        <span class="btn ${statusClass}" style="font-size: 0.75rem; pointer-events: none;">
+                            ${status}
+                        </span>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+
+    // Load activities for the Activity Log page
+    async function loadActivitiesPage() {
+        try {
+            incrementOperationCounter();
+            let allActivities = [];
+
+            // Load from global activities collection first
+            try {
+                const globalSnapshot = await db.collection('activities')
+                    .orderBy('timestamp', 'desc')
+                    .limit(100)
+                    .get();
+                for (const doc of globalSnapshot.docs) {
+                    const activity = doc.data();
+
+                    // FILTER: Only include meaningful activities (skip generic "info" activities)
+                    if (!activity.activityType || 
+                        activity.activityType === 'info' || 
+                        activity.activityType === 'scanner_opened' ||
+                        activity.activityType === 'app_opened') {
+                        continue; // Skip meaningless activities
+                    }
+
+                    // FILTER: Only include activities with actual content
+                    if (activity.activityType === 'qr_scan' && !activity.driverInfo) {
+                        continue; // Skip empty QR scans
+                    }
+
+                    // Resolve user name with multiple fallbacks
+                    let resolvedUserName = activity.userName || activity.userDisplayName || activity.passengerName;
+
+                    if (!resolvedUserName && activity.userId) {
+                        try {
+                            const userDoc = await db.collection('users').doc(activity.userId).get();
+                            if (userDoc.exists) {
+                                const userData = userDoc.data();
+                                resolvedUserName = userData.fullName || 
+                                                 userData.displayName || 
+                                                 userData.name || 
+                                                 userData.passengerName ||
+                                                 userData.firstName + ' ' + (userData.lastName || '') ||
+                                                 'Passenger';
+                                                 
+                                // Update activity with resolved name
+                                activity.userName = resolvedUserName;
+                                activity.userEmail = userData.email;
+                                activity.userPhone = userData.phoneNumber || userData.phone;
+                            }
+                        } catch (userError) {
+                            // User lookup failed, continue with fallback
+                        }
+                    }
+                    
+                    // Set default name if still not found
+                    if (!resolvedUserName) {
+                        resolvedUserName = activity.senderName || 'Passenger';
+                    }
+                    
+                    activity.userName = resolvedUserName;
+                    
+                    allActivities.push({
+                        id: doc.id,
+                        ...activity,
+                        source: 'global'
+                    });
+                }
+            } catch (globalError) {
+                console.log('No global activities collection or error:', globalError.message);
+            }
+
+            // Also load from user-specific collections for complete coverage (limit for perf)
+            try {
+                const usersSnapshot = await db.collection('users').limit(20).get();
+                for (const userDoc of usersSnapshot.docs) {
+                    const userData = userDoc.data();
+                    const userName = userData.fullName || 
+                                   userData.displayName || 
+                                   userData.name || 
+                                   userData.passengerName ||
+                                   userData.firstName + ' ' + (userData.lastName || '') ||
+                                   'Passenger';
+                    try {
+                        const userActivitiesSnapshot = await db.collection('users')
+                            .doc(userDoc.id)
+                            .collection('activities')
+                            .orderBy('timestamp', 'desc')
+                            .limit(10)
+                            .get();
+                        userActivitiesSnapshot.docs.forEach(activityDoc => {
+                            const activity = activityDoc.data();
+
+                            // FILTER: Only include meaningful activities
+                            if (!activity.activityType || 
+                                activity.activityType === 'info' || 
+                                activity.activityType === 'scanner_opened' ||
+                                activity.activityType === 'app_opened') {
+                                return; // Skip meaningless activities
+                            }
+
+                            // FILTER: Only include QR scans with actual driver data
+                            if (activity.activityType === 'qr_scan' && !activity.driverInfo) {
+                                return; // Skip empty QR scans
+                            }
+
+                            const exists = allActivities.some(existing =>
+                                existing.timestamp?.seconds === activity.timestamp?.seconds &&
+                                existing.activityType === activity.activityType &&
+                                existing.userId === userDoc.id
+                            );
+
+                            if (!exists) {
+                                allActivities.push({
+                                    id: `${userDoc.id}_${activityDoc.id}`,
+                                    ...activity,
+                                    userId: userDoc.id,
+                                    userName: userName,
+                                    userEmail: userData.email,
+                                    userPhone: userData.phoneNumber || userData.phone,
+                                    source: 'user'
+                                });
+                            }
+                        });
+                    } catch (userActivityError) {
+                        // Continue if user activities can't be loaded
+                    }
+                }
+            } catch (usersError) {
+                console.log('Error loading user activities:', usersError.message);
+            }
+
+            // Sort by timestamp (most recent first)
+            allActivities.sort((a, b) => {
+                const aTime = a.timestamp?.toDate?.() || new Date(0);
+                const bTime = b.timestamp?.toDate?.() || new Date(0);
+                return bTime - aTime;
+            });
+
+            // Attach all to window for search/filter
+            window.qrideAdminActivities = allActivities;
+            displayActivities(allActivities);
+
+            console.log(`✅ Loaded ${allActivities.length} meaningful activities for Activity Log page (filtered out meaningless activities)`);
+        } catch (error) {
+            console.error('❌ Error loading activities log:', error);
+            document.getElementById('activitiesTable').innerHTML =
+                '<tr><td colspan="6" style="text-align: center; padding: 2rem; color: #ef4444;">Error loading activities</td></tr>';
+        }
+    }
+
+    function displayActivities(activitiesToShow) {
+        const tbody = document.getElementById('activitiesTable');
+        if (!activitiesToShow || activitiesToShow.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 2rem; color: #6b7280;">No meaningful activities found</td></tr>';
+            return;
+        }
+        tbody.innerHTML = activitiesToShow.map(activity => {
+            const time = activity.timestamp?.toDate?.()?.toLocaleTimeString?.() || 'Unknown Time';
+            const date = activity.timestamp?.toDate?.()?.toLocaleDateString?.() || 'Unknown Date';
+            
+            // Enhanced user name display with multiple fallbacks
+            const name = activity.userName || 
+                        activity.passengerName || 
+                        activity.senderName || 
+                        activity.userDisplayName ||
+                        'Passenger';
+                        
+            let activityClass = '#2563eb';
+            let typeLabel = activity.activityType || '';
+            let icon = 'info';
+            let description = '';
+            
+            // Enhanced activity type display and descriptions
+            switch (activity.activityType) {
+                case 'qr_scan':
+                    typeLabel = 'QR Scan';
+                    icon = 'qr_code';
+                    activityClass = '#10b981';
+                    description = activity.description || 
+                                activity.message || 
+                                'Scanned driver QR code and sent safety alert to emergency contacts';
+                    break;
+                case 'emergency_alert':
+                    typeLabel = 'Emergency Alert';
+                    icon = 'warning';
+                    activityClass = '#ef4444';
+                    description = activity.description || 
+                                activity.alertMessage || 
+                                activity.message ||
+                                'Emergency alert sent to contacts';
+                    break;
+                case 'message_sent':
+                    typeLabel = 'Safety Message';
+                    icon = 'message';
+                    activityClass = '#f59e0b';
+                    description = activity.description || 
+                                activity.message || 
+                                'Safety message sent to emergency contacts';
+                    break;
+                case 'safety_alert':
+                    typeLabel = 'Safety Alert';
+                    icon = 'shield';
+                    activityClass = '#8b5cf6';
+                    description = activity.description || 
+                                activity.alertMessage || 
+                                'Safety alert with location shared';
+                    break;
+                case 'location_shared':
+                    typeLabel = 'Location Share';
+                    icon = 'location_on';
+                    activityClass = '#06b6d4';
+                    description = activity.description || 
+                                'Real-time location shared with emergency contacts';
+                    break;
+                case 'user_registered':
+                    typeLabel = 'User Registered';
+                    icon = 'person_add';
+                    activityClass = '#8b5cf6';
+                    description = 'New user registration';
+                    break;
+                case 'driver_registered':
+                    typeLabel = 'Driver Registered';
+                    icon = 'drive_eta';
+                    activityClass = '#06b6d4';
+                    description = 'New driver registration';
+                    break;
+            }
+            
+            // Compose driver info if present
+            let driverCell = '';
+            if (activity.driverInfo) {
+                const d = activity.driverInfo;
+                const dName = d.name || d.fullName || d.driverName || 'Unknown Driver';
+                const dPlate = d.plate || d.plateNumber || '';
+                const dPermit = d.permit || d.businessPermitNumber || d.permitNumber || '';
+                driverCell = `
+                    <div style="font-size: 0.85em;">
+                        <div style="font-weight: 500;">${dName}</div>
+                        ${dPlate ? `<div style="color:#6b7280;">Plate: ${dPlate}</div>` : ''}
+                        ${dPermit ? `<div style="color:#9ca3af; font-size: 0.8em;">Permit: ${dPermit}</div>` : ''}
+                    </div>
+                `;
+            }
+            
+            // Description/details with enhanced information
+            let details = '';
+            if (activity.location) {
+                details += `📍 ${activity.location.address || activity.location || 'Location recorded'}`;
+            }
+            if (activity.communicationMethod) {
+                details += details ? '<br>' : '';
+                details += `📱 via ${activity.communicationMethod === 'sms' ? 'SMS' : 'App'}`;
+            }
+            if (activity.emergencyContactsNotified) {
+                details += details ? '<br>' : '';
+                details += `👥 ${activity.emergencyContactsNotified} contacts notified`;
+            }
+            if (activity.qrData) {
+                details += details ? '<br>' : '';
+                details += `<span style="color:#2563eb;">QR Data Available</span>`;
+            }
+            
+            return `
+                <tr>
+                    <td>
+                        <div style="font-weight: 500;">${date}</div>
+                        <div style="color:#6b7280; font-size: 0.85em;">${time}</div>
+                    </td>
+                    <td>
+                        <div style="font-weight: 500;">${name}</div>
+                        <div style="color:#6b7280; font-size:0.85em;">${activity.userEmail || ''}</div>
+                    </td>
+                    <td>
+                        <div style="display: flex; align-items: center;">
+                            <span class="material-icons" style="color:${activityClass};font-size:1.1em;margin-right:0.5em;">${icon}</span>
+                            <span>${typeLabel}</span>
+                        </div>
+                    </td>
+                    <td>
+                        <div style="max-width: 250px;">${description}</div>
+                    </td>
+                    <td>
+                        ${driverCell}
+                    </td>
+                    <td>
+                        <div style="font-size: 0.85em;">${details}</div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function handleActivitySearchFilter() {
+        const searchTerm = document.getElementById('activitySearch').value.toLowerCase();
+        const filterType = document.getElementById('activityTypeFilter').value;
+        let activities = window.qrideAdminActivities || [];
+        if (filterType) {
+            activities = activities.filter(act => (act.activityType || '') === filterType);
+        }
+        if (searchTerm) {
+            activities = activities.filter(act =>
+                (act.userName || '').toLowerCase().includes(searchTerm) ||
+                (act.description || '').toLowerCase().includes(searchTerm) ||
+                (act.driverInfo?.name || act.driverInfo?.fullName || act.driverInfo?.driverName || '').toLowerCase().includes(searchTerm)
+            );
+        }
+        displayActivities(activities);
+        console.log(`🔍 Activity search/filter: "${searchTerm}", type: "${filterType}" -> ${activities.length} results`);
+    }
+
+    // Dashboard functions
+    async function loadDashboardData() {
+        try {
+            console.log('📊 Loading dashboard data...');
+            await Promise.all([
+                loadDriversCount(),
+                loadUsersCount(),
+                loadRidesCount(),
+                loadAlertsCount(),
+                loadActivities()
+            ]);
+
+            setupRealtimeListeners();
+            console.log('✅ Dashboard data loaded');
+        } catch (error) {
+            console.error('❌ Error loading dashboard data:', error);
+        }
+    }
+
+    async function loadDriversCount() {
+        try {
+            incrementOperationCounter();
+            const snapshot = await db.collection('drivers').get();
+            const total = snapshot.size;
+
+            // Count today's drivers using dateRegistered field
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const todaySnapshot = await db.collection('drivers')
+                .where('dateRegistered', '>=', today)
+                .get();
+
+            document.getElementById('totalDrivers').textContent = total;
+            document.getElementById('driversChange').textContent = `+${todaySnapshot.size} today`;
+            
+            console.log(`👥 Total drivers: ${total}, Today: ${todaySnapshot.size}`);
+        } catch (error) {
+            console.error('❌ Error loading drivers count:', error);
+        }
+    }
+
+    async function loadUsersCount() {
+        try {
+            incrementOperationCounter();
+            const snapshot = await db.collection('users').get();
+            const total = snapshot.size;
+
+            // Count today's users
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const todaySnapshot = await db.collection('users')
+                .where('createdAt', '>=', today)
+                .get();
+
+            document.getElementById('totalUsers').textContent = total;
+            document.getElementById('usersChange').textContent = `+${todaySnapshot.size} today`;
+            console.log(`👤 Total users: ${total}, Today: ${todaySnapshot.size}`);
+        } catch (error) {
+            console.error('❌ Error loading users count:', error);
+            document.getElementById('totalUsers').textContent = '0';
+            document.getElementById('usersChange').textContent = '+0 today';
+        }
+    }
+
+    // Load real rides/QR scan data with correct collection structure
+    async function loadRidesCount() {
+        try {
+            incrementOperationCounter();
+            
+            // Try global activities collection first
+            let snapshot = await db.collection('activities')
+                .where('activityType', '==', 'qr_scan')
+                .get();
+            
+            let total = snapshot.size;
+
+            // Count today's QR scans
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            let todaySnapshot = await db.collection('activities')
+                .where('activityType', '==', 'qr_scan')
+                .where('timestamp', '>=', today)
+                .get();
+
+            // If no data in global collection, try aggregating from user collections
+            if (total === 0) {
+                try {
+                    const usersSnapshot = await db.collection('users').get();
+                    let totalScans = 0;
+                    let todayScans = 0;
+                    
+                    for (const userDoc of usersSnapshot.docs) {
+                        const userActivities = await db.collection('users')
+                            .doc(userDoc.id)
+                            .collection('activities')
+                            .where('activityType', '==', 'qr_scan')
+                            .get();
+                        
+                        totalScans += userActivities.size;
+                        
+                        const userTodayActivities = await db.collection('users')
+                            .doc(userDoc.id)
+                            .collection('activities')
+                            .where('activityType', '==', 'qr_scan')
+                            .where('timestamp', '>=', today)
+                            .get();
+                        
+                        todayScans += userTodayActivities.size;
+                    }
+                    
+                    total = totalScans;
+                    todaySnapshot = { size: todayScans };
+                } catch (e) {
+                    console.log('Could not aggregate user activities');
+                }
+            }
+
+            document.getElementById('totalRides').textContent = total;
+            document.getElementById('ridesChange').textContent = `+${todaySnapshot.size} today`;
+            console.log(`🚗 Total QR scans: ${total}, Today: ${todaySnapshot.size}`);
+        } catch (error) {
+            console.error('❌ Error loading rides count:', error);
+            document.getElementById('totalRides').textContent = '0';
+            document.getElementById('ridesChange').textContent = '+0 today';
+        }
+    }
+
+    // Load real safety alerts data
+    async function loadAlertsCount() {
+        try {
+            incrementOperationCounter();
+            const snapshot = await db.collection('activities')
+                .where('activityType', '==', 'emergency_alert')
+                .get();
+            const total = snapshot.size;
+
+            // Count today's alerts
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const todaySnapshot = await db.collection('activities')
+                .where('activityType', '==', 'emergency_alert')
+                .where('timestamp', '>=', today)
+                .get();
+
+            document.getElementById('totalAlerts').textContent = total;
+            document.getElementById('alertsChange').textContent = `${todaySnapshot.size} today`;
+            
+            // Update change indicator based on alerts
+            const changeElement = document.getElementById('alertsChange');
+            if (todaySnapshot.size > 0) {
+                changeElement.className = 'stat-change negative';
+            } else {
+                changeElement.className = 'stat-change';
+            }
+            
+            console.log(`⚠️ Total alerts: ${total}, Today: ${todaySnapshot.size}`);
+        } catch (error) {
+            console.error('❌ Error loading alerts count:', error);
+            document.getElementById('totalAlerts').textContent = '0';
+            document.getElementById('alertsChange').textContent = '0 today';
+        }
+    }
+
+    async function loadActivities() {
+        try {
+            incrementOperationCounter();
+
+            // Enhanced activity loading with proper user name resolution and filtering
+            let allActivities = [];
+
+            // Load from global activities collection first
+            try {
+                const globalSnapshot = await db.collection('activities')
+                    .orderBy('timestamp', 'desc')
+                    .limit(50)
+                    .get();
+
+                console.log(`📈 Found ${globalSnapshot.docs.length} global activities`);
+
+                for (const doc of globalSnapshot.docs) {
+                    const activity = doc.data();
+
+                    // FILTER: Only include meaningful activities (skip generic "info" activities)
+                    if (!activity.activityType || activity.activityType === 'info' || activity.activityType === 'scanner_opened') {
+                        continue; // Skip meaningless activities
+                    }
+
+                    // FILTER: Only include activities with actual content
+                    if (activity.activityType === 'qr_scan' && !activity.driverInfo) {
+                        continue; // Skip empty QR scans
+                    }
+
+                    // Resolve user name with multiple fallbacks
+                    let resolvedUserName = activity.userName || activity.userDisplayName || activity.passengerName;
+
+                    if (!resolvedUserName && activity.userId) {
+                        try {
+                            const userDoc = await db.collection('users').doc(activity.userId).get();
+                            if (userDoc.exists) {
+                                const userData = userDoc.data();
+                                resolvedUserName = userData.fullName ||
+                                                 userData.displayName ||
+                                                 userData.name ||
+                                                 userData.passengerName ||
+                                                 (userData.firstName ? (userData.firstName + ' ' + (userData.lastName || '')) : undefined) ||
+                                                 'Passenger';
+
+                                // Update activity with resolved name
+                                activity.userName = resolvedUserName;
+                                activity.userEmail = userData.email;
+                                activity.userPhone = userData.phoneNumber || userData.phone;
+                            }
+                        } catch (userError) {
+                            console.log('Could not resolve user:', activity.userId);
+                        }
+                    }
+
+                    // Set default name if still not found
+                    if (!resolvedUserName) {
+                        resolvedUserName = activity.senderName || 'Passenger';
+                    }
+
+                    activity.userName = resolvedUserName;
+
+                    allActivities.push({
+                        id: doc.id,
+                        ...activity,
+                        source: 'global'
+                    });
+                }
+            } catch (globalError) {
+                console.log('No global activities collection or error:', globalError.message);
+            }
+
+            // Also load from user-specific collections for complete coverage
+            try {
+                const usersSnapshot = await db.collection('users').limit(20).get();
+
+                for (const userDoc of usersSnapshot.docs) {
+                    const userData = userDoc.data();
+                    const userName = userData.fullName ||
+                                   userData.displayName ||
+                                   userData.name ||
+                                   userData.passengerName ||
+                                   (userData.firstName ? (userData.firstName + ' ' + (userData.lastName || '')) : undefined) ||
+                                   'Passenger';
+
+                    try {
+                        const userActivitiesSnapshot = await db.collection('users')
+                            .doc(userDoc.id)
+                            .collection('activities')
+                            .orderBy('timestamp', 'desc')
+                            .limit(10)
+                            .get();
+
+                        userActivitiesSnapshot.docs.forEach(activityDoc => {
+                            const activity = activityDoc.data();
+
+                            // FILTER: Only include meaningful activities
+                            if (!activity.activityType ||
+                                activity.activityType === 'info' ||
+                                activity.activityType === 'scanner_opened' ||
+                                activity.activityType === 'app_opened') {
+                                return; // Skip meaningless activities
+                            }
+
+                            // FILTER: Only include QR scans with actual driver data
+                            if (activity.activityType === 'qr_scan' && !activity.driverInfo) {
+                                return; // Skip empty QR scans
+                            }
+
+                            // Check if we already have this activity from global collection
+                            const exists = allActivities.some(existing =>
+                                existing.timestamp?.seconds === activity.timestamp?.seconds &&
+                                existing.activityType === activity.activityType &&
+                                existing.userId === userDoc.id
+                            );
+
+                            if (!exists) {
+                                allActivities.push({
+                                    id: `${userDoc.id}_${activityDoc.id}`,
+                                    ...activity,
+                                    userId: userDoc.id,
+                                    userName: userName,
+                                    userEmail: userData.email,
+                                    userPhone: userData.phoneNumber || userData.phone,
+                                    source: 'user'
+                                });
+                            }
+                        });
+                    } catch (userActivityError) {
+                        console.log(`No activities for user ${userDoc.id}:`, userActivityError.message);
+                    }
+                }
+            } catch (usersError) {
+                console.log('Error loading user activities:', usersError.message);
+            }
+
+            // Sort all activities by timestamp (most recent first)
+            allActivities.sort((a, b) => {
+                const aTime = a.timestamp?.toDate?.() || new Date(0);
+                const bTime = b.timestamp?.toDate?.() || new Date(0);
+                return bTime - aTime;
+            });
+
+            // Take top 10 for dashboard display
+            const recentActivities = allActivities.slice(0, 10);
+
+            // Store all activities for the activity log page
+            window.allActivities = allActivities;
+
+            const activityHtml = recentActivities.map(activity => {
+                const time = activity.timestamp?.toDate?.()?.toLocaleTimeString() || 'Unknown Time';
+                const date = activity.timestamp?.toDate?.()?.toLocaleDateString() || 'Unknown Date';
+
+                // Enhanced user name display with fallbacks
+                const displayName = activity.userName ||
+                                  activity.passengerName ||
+                                  activity.senderName ||
+                                  activity.userDisplayName ||
+                                  'Passenger';
+
+                // Determine activity icon and description
+                let icon = 'info';
+                let description = activity.activityType || 'Unknown Activity';
+                let activityClass = '#2563eb';
+
+                // Enhanced description based on activity type and data
+                switch (activity.activityType) {
+                    case 'qr_scan':
+                        icon = 'qr_code';
+                        description = activity.description ||
+                                    activity.message ||
+                                    'Scanned QR code and sent safety alert';
+                        activityClass = '#10b981';
+                        break;
+                    case 'emergency_alert':
+                        icon = 'warning';
+                        description = activity.description ||
+                                    activity.alertMessage ||
+                                    'Emergency alert sent';
+                        activityClass = '#ef4444';
+                        break;
+                    case 'message_sent':
+                        icon = 'message';
+                        description = activity.description ||
+                                    activity.message ||
+                                    'Safety message sent to emergency contacts';
+                        activityClass = '#f59e0b';
+                        break;
+                    case 'safety_alert':
+                        icon = 'shield';
+                        description = activity.description ||
+                                    activity.alertMessage ||
+                                    'Safety alert triggered';
+                        activityClass = '#8b5cf6';
+                        break;
+                    case 'location_shared':
+                        icon = 'location_on';
+                        description = activity.description ||
+                                    'Location shared with emergency contacts';
+                        activityClass = '#06b6d4';
+                        break;
+                }
+
+                return `
+                    <div style="display: flex; align-items: center; padding: 0.75rem 0; border-bottom: 1px solid #f3f4f6;">
+                        <span class="material-icons" style="color: ${activityClass}; margin-right: 0.75rem; font-size: 20px;">
+                            ${icon}
+                        </span>
+                        <div style="flex: 1;">
+                            <div style="font-weight: 500; color: #111827;">
+                                ${displayName}
+                            </div>
+                            <div style="font-size: 0.875rem; color: #6b7280; margin-bottom: 0.25rem;">
+                                ${description}
+                            </div>
+                            ${activity.driverInfo ? `
+                                <div style="font-size: 0.75rem; color: #9ca3af;">
+                                    Driver: ${activity.driverInfo.name || activity.driverInfo.fullName || activity.driverInfo.driverName || 'Unknown Driver'}
+                                    ${(activity.driverInfo.plateNumber || activity.driverInfo.plate) ? ` (${activity.driverInfo.plateNumber || activity.driverInfo.plate})` : ''}
+                                </div>
+                            ` : ''}
+                            ${activity.location ? `
+                                <div style="font-size: 0.75rem; color: #9ca3af;">
+                                    📍 ${activity.location.address || activity.location || 'Location recorded'}
+                                </div>
+                            ` : ''}
+                            ${activity.communicationMethod ? `
+                                <div style="font-size: 0.75rem; color: #9ca3af;">
+                                    📱 via ${activity.communicationMethod === 'sms' ? 'SMS' : 'App'}
+                                </div>
+                            ` : ''}
+                        </div>
+                        <div style="text-align: right; font-size: 0.75rem; color: #9ca3af;">
+                            <div>${time}</div>
+                            <div style="margin-top: 0.25rem;">${date}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('recentActivity').innerHTML = activityHtml ||
+                '<p style="color: #6b7280; text-align: center; padding: 2rem;">No meaningful activities found</p>';
+
+            console.log(`📈 Loaded ${recentActivities.length} meaningful activities (${allActivities.length} total, filtered out meaningless activities)`);
+        } catch (error) {
+            console.error('❌ Error loading activities:', error);
+            document.getElementById('recentActivity').innerHTML =
+                '<p style="color: #ef4444; text-align: center; padding: 2rem;">Error loading activities</p>';
+        }
+    }
+
+    // Driver management - Enhanced with status toggle and soft delete
+    async function loadDrivers() {
+        try {
+            console.log('🚗 Loading drivers...');
+            incrementOperationCounter();
+            const snapshot = await db.collection('drivers').orderBy('createdAt', 'desc').get();
+            drivers = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+            displayDrivers(drivers);
+            console.log(`✅ Loaded ${drivers.length} drivers`);
+        } catch (error) {
+            console.error('❌ Error loading drivers:', error);
+            document.getElementById('driversTable').innerHTML =
+                '<tr><td colspan="7" style="text-align: center; padding: 2rem; color: #ef4444;">Error loading drivers</td></tr>';
+        }
+    }
+
+    function displayDrivers(driversToShow) {
+        const tbody = document.getElementById('driversTable');
+
+        if (driversToShow.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 2rem; color: #6b7280;">No drivers found</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = driversToShow.map(driver => `
+            <tr style="${driver.isActive === false ? 'opacity: 0.6;' : ''}">
+                <td>${driver.driverName}</td>
+                <td>${driver.plateNumber}</td>
+                <td>${driver.permitNumber}</td>
+                <td>
+                    <button class="btn ${driver.isActive !== false ? 'btn-success' : 'btn-secondary'}" 
+                            onclick="toggleDriverStatus('${driver.id}', ${driver.isActive !== false})"
+                            style="font-size: 0.75rem; padding: 0.25rem 0.75rem;">
+                        ${driver.isActive !== false ? 'Active' : 'Inactive'}
+                    </button>
+                </td>
+                <td>
+                    <button class="btn btn-secondary" onclick="showQRCode('${driver.id}')" title="Generate QR Code">
+                        <span class="material-icons" style="font-size: 16px;">qr_code</span>
+                    </button>
+                </td>
+                <td>
+                    <button class="btn btn-primary" onclick="editDriver('${driver.id}')" title="Edit Driver" style="margin-right: 0.5rem;">
+                        <span class="material-icons" style="font-size: 16px;">edit</span>
+                    </button>
+                    <button class="btn btn-danger" onclick="deleteDriver('${driver.id}')" title="Delete Driver">
+                        <span class="material-icons" style="font-size: 16px;">delete</span>
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    // Toggle driver active/inactive status
+    async function toggleDriverStatus(driverId, currentStatus) {
+        try {
+            const newStatus = !currentStatus;
+            incrementOperationCounter();
+            await db.collection('drivers').doc(driverId).update({
+                isActive: newStatus,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+
+            console.log(`🔄 Driver status toggled: ${driverId} -> ${newStatus ? 'Active' : 'Inactive'}`);
+            await loadDrivers();
+            await loadDriversCount();
+            
+            alert(`Driver ${newStatus ? 'activated' : 'deactivated'} successfully!`);
+        } catch (error) {
+            console.error('❌ Error toggling driver status:', error);
+            alert('Error updating driver status: ' + error.message);
+        }
+    }
+
+    // Edit driver function (placeholder for future implementation)
+    function editDriver(driverId) {
+        const driver = drivers.find(d => d.id === driverId);
+        if (!driver) return;
+
+        // Pre-fill form with existing data
+        document.getElementById('driverName').value = driver.driverName;
+        document.getElementById('plateNumber').value = driver.plateNumber;
+        document.getElementById('permitNumber').value = driver.permitNumber;
+        
+        // Change modal title and button text
+        document.querySelector('#addDriverModal .modal-title').textContent = 'Edit Driver';
+        document.getElementById('addDriverText').textContent = 'Update Driver';
+        
+        // Store driver ID for update
+        document.getElementById('addDriverForm').dataset.editingId = driverId;
+        
+        showModal('addDriverModal');
+    }
+
+    async function handleAddDriver(e) {
+        e.preventDefault();
+
+        const driverName = document.getElementById('driverName').value;
+        const plateNumber = document.getElementById('plateNumber').value;
+        const permitNumber = document.getElementById('permitNumber').value;
+        const editingId = document.getElementById('addDriverForm').dataset.editingId;
+
+        const addDriverText = document.getElementById('addDriverText');
+        const addDriverLoading = document.getElementById('addDriverLoading');
+
+        try {
+            addDriverText.style.display = 'none';
+            addDriverLoading.style.display = 'inline-block';
+
+            incrementOperationCounter();
+            
+            if (editingId) {
+                // Update existing driver
+                await db.collection('drivers').doc(editingId).update({
+                    driverName,
+                    plateNumber,
+                    permitNumber,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                console.log('✅ Driver updated:', editingId);
+                alert('Driver updated successfully!');
+            } else {
+                // Add new driver
+                const driverData = {
+                    driverName,
+                    plateNumber,
+                    permitNumber,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    dateRegistered: firebase.firestore.FieldValue.serverTimestamp(),
+                    isActive: true,
+                    addedBy: currentUser?.uid || 'admin',
+                    addedByEmail: currentUser?.email || 'admin'
+                };
+
+                await db.collection('drivers').add(driverData);
+                console.log('✅ Driver added:', driverData);
+                alert('Driver added successfully!');
+            }
+
+            // Reset form and close modal
+            document.getElementById('addDriverForm').reset();
+            delete document.getElementById('addDriverForm').dataset.editingId;
+            document.querySelector('#addDriverModal .modal-title').textContent = 'Add New Driver';
+            document.getElementById('addDriverText').textContent = 'Add Driver';
+            closeModal('addDriverModal');
+
+            // Reload drivers
+            await loadDrivers();
+            await loadDriversCount();
+            
+        } catch (error) {
+            console.error('❌ Error saving driver:', error);
+            
+            let errorMessage = 'Error saving driver: ';
+            
+            if (error.code === 'permission-denied') {
+                errorMessage += 'Permission denied. This could be due to:\n\n';
+                errorMessage += '1. Firestore security rules blocking the operation\n';
+                errorMessage += '2. Admin role not properly set up\n';
+                errorMessage += '3. Authentication issues\n\n';
+                errorMessage += 'Debug steps:\n';
+                errorMessage += '1. Open browser console (F12)\n';
+                errorMessage += '2. Run: await qrideAdmin.debug.checkPermissions()\n';
+                errorMessage += '3. Run: await qrideAdmin.debug.checkAdminRole()\n\n';
+                errorMessage += 'If admin role is missing, run:\n';
+                errorMessage += 'await qrideAdmin.debug.createAdminRole()';
+            } else {
+                errorMessage += error.message;
+            }
+            
+            alert(errorMessage);
+        } finally {
+            addDriverText.style.display = 'inline';
+            addDriverLoading.style.display = 'none';
+        }
+    }
+
+    async function deleteDriver(driverId) {
+        const driver = drivers.find(d => d.id === driverId);
+        if (!driver) return;
+
+        const confirmMessage = `Are you sure you want to delete driver "${driver.driverName}"?\n\nThis action cannot be undone.`;
+        if (!confirm(confirmMessage)) return;
+
+        try {
+            incrementOperationCounter();
+            await db.collection('drivers').doc(driverId).delete();
+            console.log('🗑️ Driver deleted:', driverId);
+            
+            await loadDrivers();
+            await loadDriversCount();
+            alert('Driver deleted successfully!');
+        } catch (error) {
+            console.error('❌ Error deleting driver:', error);
+            
+            let errorMessage = 'Error deleting driver: ';
+            
+            if (error.code === 'permission-denied') {
+                errorMessage += 'Permission denied. This could be due to:\n\n';
+                errorMessage += '1. Firestore security rules blocking delete operations\n';
+                errorMessage += '2. Admin role not properly configured\n';
+                errorMessage += '3. Authentication issues\n\n';
+                errorMessage += 'Debug steps:\n';
+                errorMessage += '1. Open browser console (F12)\n';
+                errorMessage += '2. Run: await qrideAdmin.debug.checkPermissions()\n';
+                errorMessage += '3. Run: await qrideAdmin.debug.checkAdminRole()\n\n';
+                errorMessage += 'If admin role is missing, run:\n';
+                errorMessage += 'await qrideAdmin.debug.createAdminRole()';
+            } else {
+                errorMessage += error.message;
+            }
+            
+            alert(errorMessage);
+        }
+    }
+
+    function handleDriverSearch(e) {
+        const searchTerm = e.target.value.toLowerCase();
+        const filteredDrivers = drivers.filter(driver =>
+            (driver.fullName || driver.driverName || '').toLowerCase().includes(searchTerm) ||
+            (driver.plateNumber || '').toLowerCase().includes(searchTerm) ||
+            (driver.businessPermitNumber || driver.permitNumber || '').toLowerCase().includes(searchTerm)
+        );
+        displayDrivers(filteredDrivers);
+        console.log(`🔍 Search: "${searchTerm}" -> ${filteredDrivers.length} results`);
+    }
+
+    // Enhanced QR Code generation using mobile app format with SimpleQRGenerator and format selection
+    function showQRCode(driverId) {
+        const driver = drivers.find(d => d.id === driverId);
+        if (!driver) {
+            console.error('❌ Driver not found:', driverId);
+            return;
+        }
+
+        console.log('🔄 Generating QR code for driver:', driver.fullName || driver.driverName);
+
+        const qrContainer = document.getElementById('qrCodeContainer');
+        qrContainer.innerHTML = '<p style="color: #2563eb;">Generating QR code...</p>';
+
+        // Create a canvas element for the QR code
+        const canvas = document.createElement('canvas');
+        canvas.style.borderRadius = '8px';
+        canvas.style.boxShadow = '0 4px 6px rgba(0, 0, 0, 0.1)';
+        canvas.style.maxWidth = '100%';
+        canvas.style.height = 'auto';
+
+        // Use SimpleQRGenerator for better compatibility
+        const generator = new SimpleQRGenerator();
+        
+        // Generate QR code with simplified driver data
+        const driverData = {
+            name: driver.fullName || driver.driverName,
+            plate: driver.plateNumber,
+            permit: driver.businessPermitNumber || driver.permitNumber
+        };
+
+        // Default to readable format
+        const qrText = generator.generateReadableFormat(driverData);
+        
+        generator.generateQRCode(canvas, qrText, { 
+            width: 256,
+            height: 256
+        }).then(() => {
+            console.log('✅ QR Code generated successfully for:', driver.fullName || driver.driverName);
+            
+            // Clear container and add canvas
+            qrContainer.innerHTML = '';
+            qrContainer.appendChild(canvas);
+            
+            // Add format selection buttons
+            const formatContainer = document.createElement('div');
+            formatContainer.style.marginTop = '1rem';
+            formatContainer.style.display = 'flex';
+            formatContainer.style.gap = '0.5rem';
+            formatContainer.style.justifyContent = 'center';
+            formatContainer.style.flexWrap = 'wrap';
+
+            // Readable format button (default)
+            const readableBtn = document.createElement('button');
+            readableBtn.className = 'btn btn-primary';
+            readableBtn.style.fontSize = '0.75rem';
+            readableBtn.innerHTML = '<span class="material-icons" style="font-size: 14px; margin-right: 0.25rem;">article</span>Readable';
+            readableBtn.onclick = () => regenerateQR('readable', generator, canvas, driverData);
+            formatContainer.appendChild(readableBtn);
+
+            // Compact format button
+            const compactBtn = document.createElement('button');
+            compactBtn.className = 'btn btn-secondary';
+            compactBtn.style.fontSize = '0.75rem';
+            compactBtn.innerHTML = '<span class="material-icons" style="font-size: 14px; margin-right: 0.25rem;">compress</span>Compact';
+            compactBtn.onclick = () => regenerateQR('compact', generator, canvas, driverData);
+            formatContainer.appendChild(compactBtn);
+
+            // URL format button
+            const urlBtn = document.createElement('button');
+            urlBtn.className = 'btn btn-secondary';
+            urlBtn.style.fontSize = '0.75rem';
+            urlBtn.innerHTML = '<span class="material-icons" style="font-size: 14px; margin-right: 0.25rem;">link</span>URL';
+            urlBtn.onclick = () => regenerateQR('url', generator, canvas, driverData);
+            formatContainer.appendChild(urlBtn);
+
+            qrContainer.appendChild(formatContainer);
+
+            // Add download button
+            const downloadBtn = document.createElement('button');
+            downloadBtn.className = 'btn btn-success';
+            downloadBtn.style.marginTop = '1rem';
+            downloadBtn.style.width = '100%';
+            downloadBtn.innerHTML = '<span class="material-icons" style="margin-right: 0.5rem;">download</span>Download PNG';
+            downloadBtn.onclick = () => downloadQRCode(canvas, driver);
+            qrContainer.appendChild(downloadBtn);
+
+            // Add copy data button for testing
+            const copyBtn = document.createElement('button');
+            copyBtn.className = 'btn btn-secondary';
+            copyBtn.style.marginTop = '0.5rem';
+            copyBtn.style.width = '100%';
+            copyBtn.innerHTML = '<span class="material-icons" style="margin-right: 0.5rem;">content_copy</span>Copy QR Data';
+            copyBtn.onclick = () => {
+                const qrData = canvas.getAttribute('data-qr-content') || qrText;
+                navigator.clipboard.writeText(qrData).then(() => {
+                    alert('QR data copied to clipboard!');
+                    console.log('📋 QR data copied:', qrData);
+                }).catch(err => {
+                    console.error('Failed to copy QR data:', err);
+                    // Fallback for browsers that don't support clipboard API
+                    const textArea = document.createElement('textarea');
+                    textArea.value = qrData;
+                    document.body.appendChild(textArea);
+                    textArea.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(textArea);
+                    alert('QR data copied to clipboard!');
+                });
+            };
+            qrContainer.appendChild(copyBtn);
+
+        }).catch(error => {
+            console.error('❌ QR Code generation error:', error);
+            qrContainer.innerHTML = `
+                <div style="color: #ef4444; text-align: center; padding: 2rem;">
+                    <span class="material-icons" style="font-size: 48px; display: block; margin-bottom: 1rem;">error</span>
+                    <p>Error generating QR code</p>
+                    <p style="font-size: 0.875rem; margin-top: 0.5rem;">${error.message}</p>
+                    <button class="btn btn-primary" style="margin-top: 1rem;" onclick="showQRCode('${driverId}')">
+                        <span class="material-icons" style="margin-right: 0.5rem;">refresh</span>Try Again
+                    </button>
+                </div>
+            `;
+        });
+
+        document.getElementById('qrDriverInfo').innerHTML = `
+            <strong>${driver.fullName || driver.driverName}</strong><br>
+            Plate: ${driver.plateNumber}<br>
+            Permit: ${driver.businessPermitNumber || driver.permitNumber}<br>
+            Status: <span style="color: ${driver.isActive !== false ? '#10b981' : '#ef4444'}">
+                ${driver.isActive !== false ? 'Active' : 'Inactive'}
+            </span><br>
+            <small style="color: #6b7280;">Enhanced QR Generator with API Fallbacks</small>
+        `;
+
+        showModal('qrModal');
+    }
+
+    // Helper function to regenerate QR code with different formats
+    function regenerateQR(format, generator, canvas, driverData) {
+        let qrText;
+        
+        switch (format) {
+            case 'compact':
+                qrText = generator.generateCompactFormat(driverData);
+                break;
+            case 'url':
+                qrText = generator.generateURLFormat(driverData);
+                break;
+            case 'readable':
+            default:
+                qrText = generator.generateReadableFormat(driverData);
+                break;
+        }
+
+        console.log(`🔄 Regenerating QR code in ${format} format`);
+        
+        // Show loading
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#f3f4f6';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#2563eb';
+        ctx.font = '16px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('Generating...', canvas.width/2, canvas.height/2);
+
+        generator.generateQRCode(canvas, qrText, { 
+            width: 256,
+            height: 256
+        }).then(() => {
+            console.log(`✅ QR Code regenerated in ${format} format`);
+            
+            // Update button states
+            const formatContainer = canvas.parentElement.querySelector('div');
+            if (formatContainer) {
+                formatContainer.querySelectorAll('.btn').forEach(btn => {
+                    btn.className = 'btn btn-secondary';
+                    btn.style.fontSize = '0.75rem';
+                });
+                
+                const activeBtn = formatContainer.children[
+                    format === 'readable' ? 0 : format === 'compact' ? 1 : 2
+                ];
+                if (activeBtn) {
+                    activeBtn.className = 'btn btn-primary';
+                    activeBtn.style.fontSize = '0.75rem';
+                }
+            }
+        });
+    }
+
+    // Hash function for driver QR code security, matching mobile app logic
+    function generateSecurityHash(data) {
+        // Convert all relevant fields to string and concatenate
+        const str = 
+            (data.fullName || '') + 
+            (data.plateNumber || '') + 
+            (data.businessPermitNumber || '');
+
+        // Simple FNV-1a 32 bit hash implementation (matches some common JS mobile uses)
+        let hash = 0x811c9dc5;
+        for (let i = 0; i < str.length; i++) {
+            hash ^= str.charCodeAt(i);
+            hash += (hash << 1) + (hash << 4) + (hash << 7) + (hash << 8) + (hash << 24);
+            hash = hash >>> 0; // Force unsigned 32-bit
+        }
+        // Convert to hex string
+        return hash.toString(16).padStart(8, '0');
+    }
+
+    function downloadQRCode(canvas, driver) {
+        const link = document.createElement('a');
+        const timestamp = new Date().toISOString().split('T')[0];
+        link.download = `QRide_${driver.plateNumber.replace(/[^a-zA-Z0-9]/g, '_')}_${driver.driverName.replace(/\s+/g, '_')}_${timestamp}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        console.log('📥 QR Code downloaded:', link.download);
+    }
+
+    // Analytics - Enhanced with real data from Firebase matching mobile app schema
+    async function loadAnalytics() {
+        console.log('📊 Loading real analytics data...');
+        
+        try {
+            incrementOperationCounter();
+            
+            // Get real driver registration data by month using dateRegistered field
+            const driversSnapshot = await db.collection('drivers').get();
+            const driversByMonth = {};
+            const currentYear = new Date().getFullYear();
+            
+            // Initialize months
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            months.forEach(month => driversByMonth[month] = 0);
+            
+            // Count drivers by month using proper field name
+            driversSnapshot.docs.forEach(doc => {
+                const data = doc.data();
+                if (data.dateRegistered) {
+                    const date = data.dateRegistered.toDate();
+                    if (date.getFullYear() === currentYear) {
+                        const month = months[date.getMonth()];
+                        driversByMonth[month]++;
+                    }
+                }
+            });
+
+            const driverCounts = months.map(month => driversByMonth[month]);
+            console.log('📈 Driver registration by month:', driverCounts);
+
+            // Get real activity data for the week from both global and user collections
+            const weekStart = new Date();
+            weekStart.setDate(weekStart.getDate() - 7);
+            
+            const activitiesByDay = {
+                'Mon': 0, 'Tue': 0, 'Wed': 0, 'Thu': 0, 'Fri': 0, 'Sat': 0, 'Sun': 0
+            };
+            
+            const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            
+            // Try global activities collection first
+            try {
+                const activitiesSnapshot = await db.collection('activities')
+                    .where('timestamp', '>=', weekStart)
+                    .get();
+                
+                activitiesSnapshot.docs.forEach(doc => {
+                    const data = doc.data();
+                    if (data.timestamp && data.activityType === 'qr_scan') {
+                        const date = data.timestamp.toDate();
+                        const dayName = dayNames[date.getDay()];
+                        activitiesByDay[dayName]++;
+                    }
+                });
+                
+                console.log('📊 Activities loaded from global collection');
+            } catch (e) {
+                console.log('No global activities, trying user collections');
+                
+                // If no global activities, try user collections like mobile app
+                const usersSnapshot = await db.collection('users').get();
+                for (const userDoc of usersSnapshot.docs) {
+                    try {
+                        const userActivitiesSnapshot = await db.collection('users')
+                            .doc(userDoc.id)
+                            .collection('activities')
+                            .where('timestamp', '>=', weekStart)
+                            .where('activityType', '==', 'qr_scan')
+                            .get();
+                        
+                        userActivitiesSnapshot.docs.forEach(doc => {
+                            const data = doc.data();
+                            if (data.timestamp) {
+                                const date = data.timestamp.toDate();
+                                const dayName = dayNames[date.getDay()];
+                                activitiesByDay[dayName]++;
+                            }
+                        });
+                    } catch (userError) {
+                        console.log(`No activities for user ${userDoc.id}`);
+                    }
+                }
+            }
+
+            const activityCounts = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => activitiesByDay[day]);
+            console.log('📊 QR scans by day:', activityCounts);
+
+            // Driver registration trend chart
+            const ctx1 = document.getElementById('driversChart').getContext('2d');
+            
+            // Destroy existing chart if it exists - FIXED with null check
+            if (window.driversChart && typeof window.driversChart.destroy === 'function') {
+                window.driversChart.destroy();
+            }
+            
+            window.driversChart = new Chart(ctx1, {
+                type: 'line',
+                data: {
+                    labels: months,
+                    datasets: [{
+                        label: 'Drivers Registered',
+                        data: driverCounts,
+                        borderColor: '#2563eb',
+                        backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                        tension: 0.4,
+                        fill: true,
+                        pointBackgroundColor: '#2563eb',
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 2,
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: `Driver Registration - ${currentYear} (Real Data)`,
+                            font: {
+                                size: 16,
+                                weight: 'bold'
+                            }
+                        },
+                        legend: {
+                            display: true,
+                            position: 'bottom'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1
+                            },
+                            title: {
+                                display: true,
+                                text: 'Number of Drivers'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Month'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Weekly QR scans chart
+            const ctx2 = document.getElementById('ridesChart').getContext('2d');
+            
+            // Destroy existing chart if it exists - FIXED with null check
+            if (window.ridesChart && typeof window.ridesChart.destroy === 'function') {
+                window.ridesChart.destroy();
+            }
+            
+            window.ridesChart = new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                    datasets: [{
+                        label: 'QR Code Scans',
+                        data: activityCounts,
+                        backgroundColor: '#10b981',
+                        borderColor: '#059669',
+                        borderWidth: 1,
+                        borderRadius: 4,
+                        borderSkipped: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'QR Code Scans - Last 7 Days (Real Data)',
+                            font: {
+                                size: 16,
+                                weight: 'bold'
+                            }
+                        },
+                        legend: {
+                            display: true,
+                            position: 'bottom'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1
+                            },
+                            title: {
+                                display: true,
+                                text: 'Number of Scans'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Day of Week'
+                            }
+                        }
+                    }
+                }
+            });
+            
+            console.log('✅ Real analytics charts loaded with mobile app data');
+            
+        } catch (error) {
+            console.error('❌ Error loading analytics:', error);
+            
+            // Fallback to empty data with error message
+            const ctx1 = document.getElementById('driversChart').getContext('2d');
+            new Chart(ctx1, {
+                type: 'line',
+                data: {
+                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+                    datasets: [{
+                        label: 'Drivers Registered (Error)',
+                        data: [0, 0, 0, 0, 0, 0],
+                        borderColor: '#ef4444',
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Driver Registration (Error Loading Data)'
+                        }
+                    }
+                }
+            });
+            
+            const ctx2 = document.getElementById('ridesChart').getContext('2d');
+            new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                    datasets: [{
+                        label: 'QR Code Scans (Error)',
+                        data: [0, 0, 0, 0, 0, 0, 0],
+                        backgroundColor: '#ef4444'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'QR Code Scans (Error Loading Data)'
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    // Generate QR code data matching mobile app format
+    function generateQRCodeData(driver) {
+        const qrData = {
+            driver: {
+                name: driver.fullName,
+                plate: driver.plateNumber,
+                permit: driver.businessPermitNumber,
+                phone: '',
+                emergency: '',
+                expires: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString() // 1 year validity
+            },
+            meta: {
+                id: `driver_${driver.id}`,
+                generated: new Date().toISOString(),
+                version: '2.0',
+                type: 'qride_driver'
+            },
+            security: {
+                hash: generateSecurityHash(driver),
+                signature: `QRIDE_ADMIN_${new Date().getFullYear()}`
+            }
+        };
+        return JSON.stringify(qrData);
+    }
+
+    // Generate security hash for QR code verification (matching mobile app)
+    function generateSecurityHash(driver) {
+        const data = `${driver.fullName}${driver.plateNumber}${driver.businessPermitNumber}${new Date().toISOString()}`;
+        let hash = 0;
+        for (let i = 0; i < data.length; i++) {
+            hash = ((hash << 5) - hash + data.charCodeAt(i)) & 0xFFFFFFFF;
+        }
+        return hash.toString(16).toUpperCase();
+    }
+
+    // Real-time listeners - Enhanced
+    function setupRealtimeListeners() {
+        console.log('🔄 Setting up real-time listeners...');
+        
+        // Listen for driver changes
+        db.collection('drivers').onSnapshot(snapshot => {
+            console.log('🔄 Drivers collection changed');
+            loadDriversCount();
+            
+            // If we're on the drivers page, reload the list
+            if (document.getElementById('driversContent').style.display !== 'none') {
+                loadDrivers();
+            }
+        });
+
+        // Listen for activity changes (affects rides, alerts, and recent activity)
+        db.collection('activities').onSnapshot(snapshot => {
+            console.log('🔄 Activities collection changed');
+            loadActivities();
+            loadRidesCount();
+            loadAlertsCount();
+            
+            // If we're on analytics page, reload charts
+            if (document.getElementById('analyticsContent').style.display !== 'none') {
+                loadAnalytics();
+            }
+        });
+
+        // Listen for user changes
+        db.collection('users').onSnapshot(snapshot => {
+            console.log('🔄 Users collection changed');
+            loadUsersCount();
+        });
+        
+        console.log('✅ Real-time listeners active');
+    }
+
+    // Update operation counter display in dashboard header
+    function updateOperationCounterDisplay() {
+        const el = document.getElementById('operationCounter');
+        if (el) {
+            el.textContent = `${operationCounter} ops`;
+        }
+    }
+
+    // Operation counter for tracking Firestore usage
+    function incrementOperationCounter() {
+        operationCounter++;
+        updateOperationCounterDisplay();
+        console.log(`📊 Firestore operations: ${operationCounter}`);
+    }
+
+    // Export functionality
+    function exportDriversData() {
+        if (drivers.length === 0) {
+            alert('No drivers data to export');
+            return;
+        }
+
+        const csvContent = "data:text/csv;charset=utf-8,"
+            + "Driver Name,Plate Number,Permit Number,Status,Created Date\n"
+            + drivers.map(driver => {
+                const createdDate = driver.createdAt?.toDate?.()?.toLocaleDateString() || 'Unknown';
+                const status = driver.isActive !== false ? 'Active' : 'Inactive';
+                return `"${driver.driverName}","${driver.plateNumber}","${driver.permitNumber}","${status}","${createdDate}"`;
+            }).join("\n");
+
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", `QRide_Drivers_${new Date().toISOString().split('T')[0]}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        console.log('📥 Drivers data exported');
+    }
+
+    // USERS EXPORT FUNCTION
+    function exportUsersData() {
+        const users = window.qrideAdminUsers || [];
+        if (users.length === 0) {
+            alert('No users data to export');
+            return;
+        }
+
+        const csvContent = "data:text/csv;charset=utf-8,"
+            + "User Name,Email,Phone,Registration Date,Last Activity,Status\n"
+            + users.map(user => {
+                const name = user.fullName || user.displayName || user.name || 'Unknown User';
+                const email = user.email || '';
+                const phone = user.phoneNumber || user.phone || '';
+                const regDate = user.createdAt?.toDate?.()?.toLocaleDateString?.() || 'Unknown';
+                const lastActivity = user.lastActivity?.toDate?.()?.toLocaleString?.() || 'N/A';
+                const status = user.disabled === true ? 'Inactive' : 'Active';
+                return `"${name}","${email}","${phone}","${regDate}","${lastActivity}","${status}"`;
+            }).join("\n");
+
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", `QRide_Users_${new Date().toISOString().split('T')[0]}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        console.log('📥 Users data exported');
+    }
+
+    // ACTIVITIES EXPORT FUNCTION
+    function exportActivitiesData() {
+        const activities = window.qrideAdminActivities || [];
+        if (activities.length === 0) {
+            alert('No activities data to export');
+            return;
+        }
+
+        const csvContent = "data:text/csv;charset=utf-8,"
+            + "Date,Time,User,User Email,Type,Description,Driver Name,Plate,Permit,Location\n"
+            + activities.map(activity => {
+                const time = activity.timestamp?.toDate?.()?.toLocaleTimeString?.() || 'Unknown Time';
+                const date = activity.timestamp?.toDate?.()?.toLocaleDateString?.() || 'Unknown Date';
+                const name = activity.userName || 'Unknown User';
+                const email = activity.userEmail || '';
+                let typeLabel = activity.activityType || '';
+                switch (activity.activityType) {
+                    case 'qr_scan':
+                        typeLabel = 'QR Scan';
+                        break;
+                    case 'emergency_alert':
+                        typeLabel = 'Emergency Alert';
+                        break;
+                    case 'message_sent':
+                        typeLabel = 'Message Sent';
+                        break;
+                    case 'user_registered':
+                        typeLabel = 'User Registered';
+                        break;
+                    case 'driver_registered':
+                        typeLabel = 'Driver Registered';
+                        break;
+                }
+                let dName = '', dPlate = '', dPermit = '';
+                if (activity.driverInfo) {
+                    dName = activity.driverInfo.name || activity.driverInfo.fullName || activity.driverInfo.driverName || '';
+                    dPlate = activity.driverInfo.plate || activity.driverInfo.plateNumber || '';
+                    dPermit = activity.driverInfo.permit || activity.driverInfo.businessPermitNumber || activity.driverInfo.permitNumber || '';
+                }
+                const loc = activity.location?.address || '';
+                return `"${date}","${time}","${name}","${email}","${typeLabel}","${(activity.description || '').replace(/"/g, "'")}","${dName}","${dPlate}","${dPermit}","${loc}"`;
+            }).join("\n");
+
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", `QRide_Activities_${new Date().toISOString().split('T')[0]}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        console.log('📥 Activities data exported');
+    }
+
+    // Utility functions
+    function showModal(modalId) {
+        document.getElementById(modalId).classList.add('show');
+    }
+
+    function closeModal(modalId) {
+        document.getElementById(modalId).classList.remove('show');
+        
+        // Reset edit mode if closing add driver modal
+        if (modalId === 'addDriverModal') {
+            delete document.getElementById('addDriverForm').dataset.editingId;
+            document.querySelector('#addDriverModal .modal-title').textContent = 'Add New Driver';
+            document.getElementById('addDriverText').textContent = 'Add Driver';
+            document.getElementById('addDriverForm').reset();
+        }
+    }
+
+    function updateCurrentTime() {
+        const now = new Date();
+        const timeString = now.toLocaleDateString() + ' • ' + now.toLocaleTimeString();
+        const timeElement = document.getElementById('currentTime');
+        if (timeElement) {
+            timeElement.textContent = timeString;
+        }
+    }
+
+    // Manual reload function for mobile sync
+    async function manualReload() {
+        console.log('🔄 Manual reload triggered');
+        await loadDashboardData();
+        if (document.getElementById('driversContent').style.display !== 'none') {
+            await loadDrivers();
+        }
+        alert('Data reloaded successfully!');
+    }
+
+    // Close modals when clicking outside
+    document.addEventListener('click', (e) => {
+        if (e.target.classList.contains('modal')) {
+            e.target.classList.remove('show');
+        }
+    });
+
+    // Global functions for console testing
+    window.qrideAdmin = {
+        exportDrivers: exportDriversData,
+        exportUsers: exportUsersData,
+        exportActivities: exportActivitiesData,
+        manualReload: manualReload,
+        operationCount: () => operationCounter,
+        driversCount: () => drivers.length,
+        
+        // Debug functions for troubleshooting
+        debug: {
+            // Check Firebase connection
+            testConnection: async () => {
+                try {
+                    const testDoc = await db.collection('test').add({
+                        message: 'Connection test',
+                        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    await db.collection('test').doc(testDoc.id).delete();
+                    console.log('✅ Firebase connection working');
+                    return true;
+                } catch (error) {
+                    console.error('❌ Firebase connection error:', error);
+                    return false;
+                }
+            },
+            
+            // Check data collections
+            checkCollections: async () => {
+                const collections = ['users', 'drivers', 'activities'];
+                const results = {};
+                
+                for (const collection of collections) {
+                    try {
+                        const snapshot = await db.collection(collection).limit(1).get();
+                        results[collection] = {
+                            exists: true,
+                            hasData: !snapshot.empty,
+                            count: snapshot.size
+                        };
+                    } catch (error) {
+                        results[collection] = {
+                            exists: false,
+                            error: error.message
+                        };
+                    }
+                }
+                
+                console.table(results);
+                return results;
+            },
+            
+            // Force sync from mobile app data structure
+            forceSyncActivities: async () => {
+                try {
+                    console.log('🔄 Force syncing activities from user collections...');
+                    const usersSnapshot = await db.collection('users').get();
+                    let totalActivities = 0;
+                    
+                    for (const userDoc of usersSnapshot.docs) {
+                        const userData = userDoc.data();
+                        const userName = userData.fullName || userData.displayName || userData.name;
+                        
+                        const activitiesSnapshot = await db.collection('users')
+                            .doc(userDoc.id)
+                            .collection('activities')
+                            .get();
+                        
+                        console.log(`User: ${userName} has ${activitiesSnapshot.size} activities`);
+                        totalActivities += activitiesSnapshot.size;
+                        
+                        // Sample first activity
+                        if (!activitiesSnapshot.empty) {
+                            const firstActivity = activitiesSnapshot.docs[0].data();
+                            console.log('Sample activity:', firstActivity);
+                        }
+                    }
+                    
+                    console.log(`📊 Total activities found: ${totalActivities}`);
+                    return totalActivities;
+                } catch (error) {
+                    console.error('❌ Error syncing activities:', error);
+                    return 0;
+                }
+            },
+            
+            // Get current data summary
+            getDataSummary: () => {
+                return {
+                    drivers: drivers.length,
+                    users: window.qrideAdminUsers?.length || 0,
+                    activities: window.qrideAdminActivities?.length || 0,
+                    operations: operationCounter,
+                    currentUser: currentUser?.email
+                };
+            },
+            
+            // Check current user permissions
+            checkPermissions: async () => {
+                console.log('🔐 Checking current user permissions...');
+                console.log('Current user:', currentUser);
+                
+                if (!currentUser) {
+                    console.error('❌ No authenticated user');
+                    return { authenticated: false };
+                }
+                
+                const permissions = {
+                    authenticated: true,
+                    user: {
+                        uid: currentUser.uid,
+                        email: currentUser.email,
+                        emailVerified: currentUser.emailVerified
+                    },
+                    tests: {}
+                };
+                
+                // Test read permissions
+                try {
+                    const testRead = await db.collection('drivers').limit(1).get();
+                    permissions.tests.readDrivers = { success: true, message: 'Can read drivers' };
+                } catch (error) {
+                    permissions.tests.readDrivers = { success: false, error: error.message };
+                }
+                
+                // Test write permissions with a test document
+                try {
+                    const testDoc = await db.collection('test_permissions').add({
+                        test: true,
+                        timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                        user: currentUser.uid
+                    });
+                    await db.collection('test_permissions').doc(testDoc.id).delete();
+                    permissions.tests.writeTest = { success: true, message: 'Can write to test collection' };
+                } catch (error) {
+                    permissions.tests.writeTest = { success: false, error: error.message };
+                }
+                
+                // Test driver write permissions
+                try {
+                    // Try to get first driver and update it with same data (no-op update)
+                    const driversSnapshot = await db.collection('drivers').limit(1).get();
+                    if (!driversSnapshot.empty) {
+                        const firstDriver = driversSnapshot.docs[0];
+                        const driverData = firstDriver.data();
+                        await db.collection('drivers').doc(firstDriver.id).update({
+                            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                        permissions.tests.updateDrivers = { success: true, message: 'Can update drivers' };
+                    } else {
+                        permissions.tests.updateDrivers = { success: false, error: 'No drivers to test update' };
+                    }
+                } catch (error) {
+                    permissions.tests.updateDrivers = { success: false, error: error.message };
+                }
+                
+                console.table(permissions.tests);
+                return permissions;
+            },
+            
+            // Check admin role in Firestore
+            checkAdminRole: async () => {
+                if (!currentUser) {
+                    console.error('❌ No authenticated user');
+                    return false;
+                }
+                
+                try {
+                    const adminDoc = await db.collection('admins').doc(currentUser.uid).get();
+                    if (adminDoc.exists) {
+                        const adminData = adminDoc.data();
+                        console.log('✅ Admin role found:', adminData);
+                        return adminData;
+                    } else {
+                        console.log('❌ No admin role found for user');
+                        return false;
+                    }
+                } catch (error) {
+                    console.error('❌ Error checking admin role:', error);
+                    return false;
+                }
+            },
+            
+            // Create admin role if missing
+            createAdminRole: async () => {
+                if (!currentUser) {
+                    console.error('❌ No authenticated user');
+                    return false;
+                }
+                
+                try {
+                    await db.collection('admins').doc(currentUser.uid).set({
+                        email: currentUser.email,
+                        role: 'admin',
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        displayName: 'QRide Admin',
+                        permissions: ['read', 'write', 'delete']
+                    });
+                    console.log('✅ Admin role created successfully');
+                    return true;
+                } catch (error) {
+                    console.error('❌ Error creating admin role:', error);
+                    return false;
+                }
+            }
+        }
+    };
+    </script>
+</body>
+</html>

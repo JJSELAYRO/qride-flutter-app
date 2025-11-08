@@ -1,0 +1,1 @@
+// Find the place where SMS result is displayed and update it to show clear status
