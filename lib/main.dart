@@ -268,7 +268,7 @@ Future<void> _openHiveBoxes() async {
 
         // Small delay to prevent race conditions
         await Future.delayed(const Duration(milliseconds: 25));
-      } catch (e) {
+        pegesob275@httpsu.com      } catch (e) {
         debugPrint('⚠️ Error with box $boxName: $e - continuing...');
         // Don't rethrow - continue with other boxes
       }

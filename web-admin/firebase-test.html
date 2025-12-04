@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QRide Firebase Connection Test</title>
+
+    <!-- Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-container {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .test-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .test-result {
+            margin: 15px 0;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #ddd;
+        }
+        .test-result.success {
+            background: #f0f9ff;
+            border-color: #10b981;
+            color: #065f46;
+        }
+        .test-result.error {
+            background: #fef2f2;
+            border-color: #ef4444;
+            color: #991b1b;
+        }
+        .test-result.warning {
+            background: #fffbeb;
+            border-color: #f59e0b;
+            color: #92400e;
+        }
+        .test-result.pending {
+            background: #f8fafc;
+            border-color: #6b7280;
+            color: #374151;
+        }
+        .test-button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px;
+        }
+        .test-button:hover {
+            background: #2563eb;
+        }
+        .test-button:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+        }
+        .config-section {
+            background: #f9fafb;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .config-item {
+            margin: 8px 0;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        .log-container {
+            background: #1f2937;
+            color: #f3f4f6;
+            padding: 20px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 14px;
+            max-height: 400px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .status-connected {
+            background: #dcfce7;
+            color: #166534;
+        }
+        .status-error {
+            background: #fecaca;
+            color: #991b1b;
+        }
+        .status-pending {
+            background: #e5e7eb;
+            color: #374151;
+        }
+    </style>
+</head>
+<body>
+<div class="test-container">
+    <div class="test-header">
+        <h1>🔥 QRide Firebase Connection Test</h1>
+        <p>Comprehensive Firebase connectivity diagnostics</p>
+    </div>
+
+    <div class="config-section">
+        <h3>🔧 Firebase Configuration</h3>
+        <div class="config-item">Project ID: <strong>qride-new-2025</strong></div>
+        <div class="config-item">Auth Domain: <strong>qride-new-2025.firebaseapp.com</strong></div>
+        <div class="config-item">Database URL: <strong>qride-new-2025-default-rtdb.asia-southeast1.firebasedatabase.app</strong>
+        </div>
+        <div class="config-item">Region: <strong>Asia Southeast 1</strong></div>
+    </div>
+
+    <div style="text-align: center; margin: 30px 0;">
+        <button class="test-button" onclick="runQuickTest()">🚀 Quick Test</button>
+        <button class="test-button" onclick="runFullDiagnostics()">🔍 Full Diagnostics</button>
+        <button class="test-button" onclick="clearLogs()">🧹 Clear Logs</button>
+    </div>
+
+    <div id="testResults">
+        <div id="networkTest" class="test-result pending">
+            <span class="status-badge status-pending">Pending</span>
+            <strong>Network Connectivity:</strong> <span id="networkStatus">Not tested</span>
+        </div>
+        <div id="sdkTest" class="test-result pending">
+            <span class="status-badge status-pending">Pending</span>
+            <strong>Firebase SDK:</strong> <span id="sdkStatus">Not tested</span>
+        </div>
+        <div id="configTest" class="test-result pending">
+            <span class="status-badge status-pending">Pending</span>
+            <strong>Configuration:</strong> <span id="configStatus">Not tested</span>
+        </div>
+        <div id="initTest" class="test-result pending">
+            <span class="status-badge status-pending">Pending</span>
+            <strong>Initialization:</strong> <span id="initStatus">Not tested</span>
+        </div>
+        <div id="firestoreTest" class="test-result pending">
+            <span class="status-badge status-pending">Pending</span>
+            <strong>Firestore Access:</strong> <span id="firestoreStatus">Not tested</span>
+        </div>
+        <div id="databaseTest" class="test-result pending">
+            <span class="status-badge status-pending">Pending</span>
+            <strong>Realtime Database:</strong> <span id="databaseStatus">Not tested</span>
+        </div>
+        <div id="authTest" class="test-result pending">
+            <span class="status-badge status-pending">Pending</span>
+            <strong>Authentication:</strong> <span id="authStatus">Not tested</span>
+        </div>
+    </div>
+
+    <div class="log-container" id="logContainer">
+        <div>🔍 Firebase Connection Test Logs</div>
+        <div>Ready to run diagnostics...</div>
+    </div>
+</div>
+
+<script src="scripts/firebase-debug.js"></script>
+<script>
+
+    let logContainer;
+    let testCount = 0;
+
+    document.addEventListener('DOMContentLoaded', function() {
+        logContainer = document.getElementById('logContainer');
+        log('🚀 Firebase Test Page Loaded');
+        log('📋 Ready to run diagnostics');
+
+        // Override console.log to also display in the log container
+        const originalLog = console.log;
+        const originalError = console.error;
+        const originalWarn = console.warn;
+
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            log(args.join(' '), 'info');
+        };
+
+        console.error = function(...args) {
+            originalError.apply(console, args);
+            log('❌ ' + args.join(' '), 'error');
+        };
+
+        console.warn = function(...args) {
+            originalWarn.apply(console, args);
+            log('⚠️ ' + args.join(' '), 'warning');
+        };
+    });
+
+    function log(message, type = 'info') {
+        if (!logContainer) return;
+
+        const timestamp = new Date().toLocaleTimeString();
+        const logEntry = document.createElement('div');
+        logEntry.style.margin = '4px 0';
+
+        if (type === 'error') {
+            logEntry.style.color = '#fca5a5';
+        } else if (type === 'warning') {
+            logEntry.style.color = '#fbbf24';
+        } else if (type === 'success') {
+            logEntry.style.color = '#86efac';
+        }
+
+        logEntry.textContent = `[${timestamp}] ${message}`;
+        logContainer.appendChild(logEntry);
+        logContainer.scrollTop = logContainer.scrollHeight;
+    }
+
+    function updateTestResult(testId, status, message, details = '') {
+        const testElement = document.getElementById(testId);
+        const statusElement = document.getElementById(testId.replace('Test', 'Status'));
+        const badgeElement = testElement.querySelector('.status-badge');
+
+        if (status === 'success') {
+            testElement.className = 'test-result success';
+            badgeElement.className = 'status-badge status-connected';
+            badgeElement.textContent = 'PASSED';
+            log(`✅ ${testId}: ${message}`, 'success');
+        } else if (status === 'error') {
+            testElement.className = 'test-result error';
+            badgeElement.className = 'status-badge status-error';
+            badgeElement.textContent = 'FAILED';
+            log(`❌ ${testId}: ${message}`, 'error');
+        } else {
+            testElement.className = 'test-result warning';
+            badgeElement.className = 'status-badge status-pending';
+            badgeElement.textContent = 'WARNING';
+            log(`⚠️ ${testId}: ${message}`, 'warning');
+        }
+
+        statusElement.textContent = message;
+        if (details) {
+            statusElement.innerHTML += `<br><small>${details}</small>`;
+        }
+    }
+
+    async function runQuickTest() {
+        log('🚀 Starting Quick Firebase Test...');
+
+        try {
+            // Test 1: Network
+            updateTestResult('networkTest', 'pending', 'Testing network connectivity...');
+            await fetch('https://www.google.com', { mode: 'no-cors' });
+            updateTestResult('networkTest', 'success', 'Network connection OK');
+
+            // Test 2: SDK
+            updateTestResult('sdkTest', 'pending', 'Checking Firebase SDK...');
+            if (typeof firebase === 'undefined') {
+                updateTestResult('sdkTest', 'error', 'Firebase SDK not loaded');
+                return;
+            }
+            updateTestResult('sdkTest', 'success', `Firebase SDK loaded (v${firebase.SDK_VERSION || 'unknown'})`);
+
+            // Test 3: Configuration
+            updateTestResult('configTest', 'pending', 'Validating configuration...');
+            const config = {
+                apiKey: "AIzaSyBVx5x8VGvB5rQ-g9Z6x8Y9kK7kH5hJ8Lz",
+                authDomain: "qride-new-2025.firebaseapp.com",
+                databaseURL: "https://qride-new-2025-default-rtdb.asia-southeast1.firebasedatabase.app",
+                projectId: "qride-new-2025",
+                storageBucket: "qride-new-2025.appspot.com",
+                messagingSenderId: "436976225759",
+                appId: "1:436976225759:web:53c5fe5ef8a7e7e045486a"
+            };
+            updateTestResult('configTest', 'success', 'Configuration valid', `Project: ${config.projectId}`);
+
+            // Test 4: Initialization
+            updateTestResult('initTest', 'pending', 'Initializing Firebase...');
+            if (!firebase.apps.length) {
+                firebase.initializeApp(config);
+            }
+            updateTestResult('initTest', 'success', 'Firebase initialized successfully');
+
+            log('✅ Quick test completed successfully');
+
+        } catch (error) {
+            log(`❌ Quick test failed: ${error.message}`);
+            updateTestResult('networkTest', 'error', error.message);
+        }
+    }
+
+    async function runFullDiagnostics() {
+        log('🔍 Starting Full Firebase Diagnostics...');
+
+        const debugger = new FirebaseDebugger();
+
+        try {
+            const results = await debugger.runDiagnostics();
+
+            // Update UI based on results
+            if (results.network) {
+                updateTestResult('networkTest', results.network.status === 'passed' ? 'success' : 'error',
+                    results.network.status === 'passed' ? 'Network connectivity OK' : results.network.error);
+            }
+
+            if (results.sdk) {
+                updateTestResult('sdkTest', results.sdk.status === 'passed' ? 'success' : 'error',
+                    results.sdk.status === 'passed' ? `Firebase SDK loaded (v${results.sdk.version})` : results.sdk.error);
+            }
+
+            if (results.config) {
+                updateTestResult('configTest', results.config.status === 'passed' ? 'success' : 'error',
+                    results.config.status === 'passed' ? `Configuration valid (${results.config.projectId})` : results.config.error);
+            }
+
+            // Update service results
+            const serviceResults = results.services || [];
+            const firestoreResult = serviceResults.find(s => s.name === 'Firestore');
+            const databaseResult = serviceResults.find(s => s.name === 'Database');
+            const authResult = serviceResults.find(s => s.name === 'Auth');
+
+            if (firestoreResult) {
+                updateTestResult('firestoreTest', firestoreResult.status === 'passed' ? 'success' : 'error',
+                    firestoreResult.status === 'passed' ? 'Firestore accessible' : firestoreResult.error);
+            }
+
+            if (databaseResult) {
+                updateTestResult('databaseTest', databaseResult.status === 'passed' ? 'success' : 'error',
+                    databaseResult.status === 'passed' ? 'Realtime Database connected' : databaseResult.error);
+            }
+
+            if (authResult) {
+                updateTestResult('authTest', authResult.status === 'passed' ? 'success' : 'error',
+                    authResult.status === 'passed' ? 'Authentication service accessible' : authResult.error);
+            }
+
+            log('✅ Full diagnostics completed');
+
+        } catch (error) {
+            log(`❌ Full diagnostics failed: ${error.message}`);
+        }
+    }
+
+    function clearLogs() {
+        if (logContainer) {
+            logContainer.innerHTML = '<div>🔍 Firebase Connection Test Logs</div><div>Logs cleared...</div>';
+        }
+    }
+
+    // Auto-run quick test on page load
+    setTimeout(() => {
+        log('🔄 Auto-running quick test...');
+        runQuickTest();
+
+00);
+</script>
+</body>
+</html>
